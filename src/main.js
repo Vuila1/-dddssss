@@ -365,7 +365,11 @@ new DualMapCompare3D($('map3dStage'), {
 
 // 8. Live Safe Public Telemetry Poll
 async function pollLiveStatus() {
-  const endpoints = ['/api/v1/public-status', 'https://nct2.online/api/v1/public-status'];
+  const endpoints = [
+    'https://api.nct2.online/api/v1/public-status',
+    '/api/v1/public-status',
+    'https://nct2.online/api/v1/public-status',
+  ];
   let data = null;
   for (const url of endpoints) {
     try {
