@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+/**
+ * Shared audio-reactive telemetry updated by main.js Web Audio API AnalyserNode.
+ */
+export const audioReactive = { energy: 0, bass: 0 };
 
 /**
  * Shared GLB loader + cache so every real CS2 model is downloaded only once.
@@ -26,12 +35,56 @@ export function loadCachedGLB(url) {
   return modelPromiseCache.get(url).then((src) => src.clone(true));
 }
 
+/**
+ * Procedural radial soft glow texture (for additive muzzle flash, rocket exhaust, smoke puffs).
+ */
+let _softGlowTex = null;
+function getSoftGlowTexture() {
+  if (_softGlowTex) return _softGlowTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.25, 'rgba(255,235,190,0.85)');
+  g.addColorStop(0.55, 'rgba(255,160,60,0.32)');
+  g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _softGlowTex = new THREE.CanvasTexture(c);
+  _softGlowTex.colorSpace = THREE.SRGBColorSpace;
+  return _softGlowTex;
+}
+
+let _smokeTex = null;
+function getSmokeTexture() {
+  if (_smokeTex) return _smokeTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  g.addColorStop(0.0, 'rgba(235,245,255,0.85)');
+  g.addColorStop(0.45, 'rgba(190,210,232,0.45)');
+  g.addColorStop(1.0, 'rgba(120,145,175,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _smokeTex = new THREE.CanvasTexture(c);
+  _smokeTex.colorSpace = THREE.SRGBColorSpace;
+  return _smokeTex;
+}
+
+/**
+ * Rich 7-Panel HDR Studio PMREM Environment so brushed gunmetal, titanium, gold,
+ * chrome barrels, and wet zombie skin reflect realistic Source-2-grade specular bands!
+ */
 export function createStudioEnv(renderer) {
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x161f2e);
+    envScene.background = new THREE.Color(0x0d1522);
 
     const addPanel = (color, w, h, pos, rot) => {
       const m = new THREE.Mesh(
@@ -42,12 +95,23 @@ export function createStudioEnv(renderer) {
       m.rotation.set(rot[0], rot[1], rot[2]);
       envScene.add(m);
     };
-    addPanel(new THREE.Color(3.4, 3.2, 2.8), 26, 12, [0, 14, 2], [Math.PI * 0.5, 0, 0]);
-    addPanel(new THREE.Color(2.6, 2.5, 2.3), 18, 12, [15, 7, 10], [0, -Math.PI * 0.35, 0]);
-    addPanel(new THREE.Color(1.3, 2.1, 3.0), 18, 12, [-15, 6, -9], [0, Math.PI * 0.65, 0]);
-    addPanel(new THREE.Color(1.6, 1.6, 1.6), 14, 8, [4, 4, 16], [0, Math.PI, 0]);
 
-    const envRT = pmrem.fromScene(envScene, 0.04);
+    // Overhead warm-white main softbox (crisp top-edge metallic reflections!)
+    addPanel(new THREE.Color(5.2, 4.9, 4.4), 24, 9, [0, 14, 1], [Math.PI * 0.5, 0, 0]);
+    // Sharp narrow chrome specular strip (creates razor-sharp glint across gun barrels!)
+    addPanel(new THREE.Color(6.5, 6.8, 7.2), 28, 2.2, [0, 10, 11], [Math.PI * 0.34, 0, 0]);
+    // Right warm key diffuser
+    addPanel(new THREE.Color(3.6, 3.2, 2.6), 16, 12, [16, 6, 9], [0, -Math.PI * 0.36, 0]);
+    // Left cool steel-cyan rim light strip
+    addPanel(new THREE.Color(1.5, 3.1, 4.6), 18, 11, [-16, 5, -7], [0, Math.PI * 0.64, 0]);
+    // NCT signature emerald-green edge accent panel
+    addPanel(new THREE.Color(0.8, 3.2, 1.5), 14, 6, [-12, 2, 12], [0, Math.PI * 0.25, 0]);
+    // Front fill bar so dark gunmetal details stay readable
+    addPanel(new THREE.Color(2.2, 2.3, 2.5), 14, 6, [4, 3, 17], [0, Math.PI, 0]);
+    // Subtle warm-slate lower bounce (prevents pitch-black undersides on cylindrical barrels!)
+    addPanel(new THREE.Color(0.65, 0.78, 0.95), 26, 26, [0, -11, 0], [-Math.PI * 0.5, 0, 0]);
+
+    const envRT = pmrem.fromScene(envScene, 0.035);
     pmrem.dispose();
     return envRT.texture;
   } catch {
@@ -55,7 +119,80 @@ export function createStudioEnv(renderer) {
   }
 }
 
-function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
+/**
+ * Upgrade standard glTF materials into cinema-grade MeshPhysicalMaterial preserving ALL real CS2 PBR maps
+ * (BaseColor, Normal, ORM Roughness/Metalness/AO, Emissive, Alpha) + Anisotropy 8x + Clearcoat/Sheen!
+ */
+export function upgradeToPhysicalPBR(root, kind = 'weapon', maxAnisotropy = 8) {
+  const aniso = Math.max(1, Math.min(8, maxAnisotropy || 8));
+
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const srcMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const upgraded = srcMats.map((m) => {
+      if (!m || (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial)) return m;
+
+      const isWeapon = kind === 'weapon';
+      const hasOrm = Boolean(m.roughnessMap || m.metalnessMap);
+
+      const phys = new THREE.MeshPhysicalMaterial({
+        name: m.name,
+        color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+        map: m.map || null,
+        normalMap: m.normalMap || null,
+        normalScale: new THREE.Vector2(isWeapon ? 1.18 : 1.24, isWeapon ? 1.18 : 1.24),
+        roughnessMap: m.roughnessMap || null,
+        metalnessMap: m.metalnessMap || null,
+        aoMap: m.aoMap || null,
+        aoMapIntensity: isWeapon ? 0.88 : 0.92,
+        emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+        emissiveMap: m.emissiveMap || null,
+        emissiveIntensity: m.emissiveMap ? (isWeapon ? 1.85 : 1.65) : (m.emissiveIntensity ?? 1.0),
+        metalness: hasOrm ? 1.0 : (isWeapon ? Math.max(m.metalness ?? 0.55, 0.42) : Math.min(m.metalness ?? 0.08, 0.25)),
+        roughness: hasOrm ? 1.0 : (isWeapon ? Math.min(Math.max(m.roughness ?? 0.34, 0.16), 0.62) : Math.min(Math.max(m.roughness ?? 0.68, 0.42), 0.86)),
+        alphaMap: m.alphaMap || null,
+        alphaTest: m.alphaTest || 0,
+        transparent: Boolean(m.transparent),
+        opacity: m.opacity ?? 1.0,
+        side: m.side ?? THREE.DoubleSide,
+        envMapIntensity: isWeapon ? 1.85 : 1.02,
+      });
+
+      if (isWeapon) {
+        // Gunmetal clearcoat oil sheen + subtle anodized iridescence on high-metal surfaces
+        phys.clearcoat = 0.36;
+        phys.clearcoatRoughness = 0.20;
+        phys.ior = 1.55;
+        phys.reflectivity = 0.88;
+        phys.iridescence = 0.10;
+        phys.iridescenceIOR = 1.35;
+      } else {
+        // Organic zombie skin & tattered cloth sheen + subtle damp specular clearcoat
+        phys.sheen = 0.42;
+        phys.sheenRoughness = 0.62;
+        phys.sheenColor = new THREE.Color(0x94a3b8);
+        phys.clearcoat = 0.16;
+        phys.clearcoatRoughness = 0.36;
+      }
+
+      // Crisp 8x anisotropic filtering & correct sRGB color spaces on every map
+      for (const tex of [phys.map, phys.normalMap, phys.roughnessMap, phys.metalnessMap, phys.aoMap, phys.emissiveMap]) {
+        if (tex) {
+          tex.anisotropy = aniso;
+          tex.needsUpdate = true;
+        }
+      }
+      if (phys.map) phys.map.colorSpace = THREE.SRGBColorSpace;
+      if (phys.emissiveMap) phys.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+
+      return phys;
+    });
+
+    obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
+  });
+}
+
+function normalizeModel(root, targetExtent = 2.4, kind = 'weapon', maxAnisotropy = 8) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -71,19 +208,7 @@ function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
   wrapper.add(root);
   wrapper.scale.setScalar(scale);
 
-  root.traverse((obj) => {
-    if (obj.isMesh && obj.material) {
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of mats) {
-        if ('envMapIntensity' in m) m.envMapIntensity = kind === 'weapon' ? 1.25 : 0.75;
-        if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
-        if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-        if (kind === 'weapon' && typeof m.roughness === 'number') {
-          m.roughness = Math.min(Math.max(m.roughness, 0.16), 0.78);
-        }
-      }
-    }
-  });
+  upgradeToPhysicalPBR(root, kind, maxAnisotropy);
 
   wrapper.updateMatrixWorld(true);
   const finalBox = new THREE.Box3().setFromObject(wrapper);
@@ -96,26 +221,34 @@ function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
 }
 
 function addStudioLights(scene, accentHex = 0x4ade80) {
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x111827, 1.3);
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.15);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xfff7ed, 2.25);
-  key.position.set(4.5, 5.5, 6.0);
+  const key = new THREE.DirectionalLight(0xfff6e8, 2.65);
+  key.position.set(4.5, 6.0, 6.2);
   scene.add(key);
 
-  const rim = new THREE.DirectionalLight(accentHex, 1.5);
-  rim.position.set(-5.0, 2.5, -4.0);
+  const rim = new THREE.DirectionalLight(accentHex, 1.85);
+  rim.position.set(-5.2, 2.8, -4.2);
   scene.add(rim);
 
-  const fill = new THREE.DirectionalLight(0x93c5fd, 0.9);
-  fill.position.set(-3.5, -1.0, 4.5);
+  const fill = new THREE.DirectionalLight(0x93c5fd, 1.05);
+  fill.position.set(-3.8, -1.2, 4.8);
   scene.add(fill);
+
+  const kicker = new THREE.DirectionalLight(0xfde68a, 0.55);
+  kicker.position.set(2.5, -3.2, -3.5);
+  scene.add(kicker);
+
+  return { hemi, key, rim, fill, kicker };
 }
 
 /**
- * Hero Big Floating Bazooka (with live 3D Rocket Launch + Recoil + Smoke Trail like v1!)
- * that smoothly glides on scroll from Hero -> Mid-page Showcase moment -> Docks 100% EXACTLY
- * into the Bazooka NCT card inside #arsenal (becoming a calm static card model once docked!).
+ * Hero Big Floating Bazooka with:
+ * - Full CS2 PBR ORM + MeshPhysicalMaterial clearcoat steel + glowing NCT logo
+ * - Live 3D Rocket Launch + Volumetric Additive Muzzle Flash + Expanding Shockwave Ring + Smoke Plume + Recoil!
+ * - Interactive Cursor Parallax Tilt + Sweeping Metallic Specular Glint + Audio-Reactive Rim Pulse!
+ * - Smooth Scroll Glide that docks 100% pixel-perfectly INSIDE #bazookaCardViewport (becoming calm once docked!).
  */
 export class HeroBazookaRocketGlide {
   constructor(heroAnchorEl, getTargetCardViewportFn) {
@@ -124,11 +257,14 @@ export class HeroBazookaRocketGlide {
     this.gunGroup = null;
     this.pivot = new THREE.Group();
     this.loaded = false;
-    this.dockProgress = 0; // 0 = Hero (big + firing rockets), 1 = docked inside Weapon Card #1 (calm!)
+    this.dockProgress = 0;
     this.recoil = 0;
-    this.rocketTimer = 0.8;
+    this.rocketTimer = 0.7;
     this.activeRockets = [];
     this.smokeParticles = [];
+    this.shockwaves = [];
+    this.mouseX = 0;
+    this.mouseY = 0;
     this._lastW = 0;
     this._lastH = 0;
 
@@ -140,24 +276,49 @@ export class HeroBazookaRocketGlide {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.className = 'bounded-webgl-canvas';
     this.stageWrap.appendChild(this.renderer.domElement);
 
+    this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+
     this.scene = new THREE.Scene();
     const envTex = createStudioEnv(this.renderer);
     if (envTex) this.scene.environment = envTex;
-    addStudioLights(this.scene, 0x4ade80);
+    this.lights = addStudioLights(this.scene, 0x4ade80);
     this.scene.add(this.pivot);
 
-    // Subtle glowing muzzle flash light
-    this.muzzleLight = new THREE.PointLight(0xff8c2b, 0, 5.5);
+    // Sweeping specular glint light that glides along the brushed gunmetal barrel
+    this.glintLight = new THREE.PointLight(0xe0f2fe, 2.2, 6.5);
+    this.scene.add(this.glintLight);
+
+    // Dynamic scorching orange muzzle flash light
+    this.muzzleLight = new THREE.PointLight(0xff8c2b, 0, 7.0);
     this.pivot.add(this.muzzleLight);
+
+    // Volumetric soft additive muzzle halo sprite
+    const glowMat = new THREE.SpriteMaterial({
+      map: getSoftGlowTexture(),
+      color: 0xffb347,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.muzzleSprite = new THREE.Sprite(glowMat);
+    this.muzzleSprite.position.set(-1.38, 0.08, 0.0);
+    this.muzzleSprite.scale.set(0.9, 0.9, 1);
+    this.pivot.add(this.muzzleSprite);
 
     this.camera = new THREE.PerspectiveCamera(35, 1.3, 0.05, 80);
     this.camera.position.set(0, 0.28, 4.4);
     this.camera.lookAt(0, 0, 0);
+
+    window.addEventListener('pointermove', (e) => {
+      this.mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+      this.mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+    });
 
     this.clock = new THREE.Clock();
     this._loadBazooka();
@@ -167,7 +328,7 @@ export class HeroBazookaRocketGlide {
   async _loadBazooka() {
     try {
       const raw = await loadCachedGLB('./models/bazooka.glb');
-      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.55, 'weapon');
+      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.55, 'weapon', this.maxAniso);
       this.gunGroup = wrapper;
       this.finalSize = finalSize;
       this.radius = radius;
@@ -182,79 +343,133 @@ export class HeroBazookaRocketGlide {
   }
 
   _spawnRocket() {
-    // 3D Brass-body + Red-warhead Mini-Rocket with glowing engine exhaust!
     const rocket = new THREE.Group();
     const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.055, 0.34, 14),
-      new THREE.MeshStandardMaterial({ color: 0xd4a442, metalness: 0.85, roughness: 0.25 })
+      new THREE.CylinderGeometry(0.052, 0.052, 0.36, 16),
+      new THREE.MeshPhysicalMaterial({ color: 0xe2b14a, metalness: 0.92, roughness: 0.2, clearcoat: 0.4 })
     );
     body.rotation.z = Math.PI / 2;
     rocket.add(body);
 
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.06, 0.16, 14),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.3 })
+      new THREE.ConeGeometry(0.058, 0.17, 16),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, metalness: 0.5, roughness: 0.25, clearcoat: 0.35 })
     );
     cone.rotation.z = Math.PI / 2;
-    cone.position.x = -0.24; // bazooka barrel points along -X in baked bazooka_smd!
+    cone.position.x = -0.25;
     rocket.add(cone);
 
     const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.055, 0.28, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.92 })
+      new THREE.ConeGeometry(0.056, 0.34, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.95 })
     );
     flame.rotation.z = -Math.PI / 2;
-    flame.position.x = 0.28;
+    flame.position.x = 0.30;
     rocket.add(flame);
 
-    // Spawn at muzzle (-X tip of bazooka in pivot local space)
+    // Volumetric glowing thruster aura sprite attached behind rocket tail
+    const aura = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: getSoftGlowTexture(),
+        color: 0xff8c2b,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    aura.position.x = 0.28;
+    aura.scale.set(0.55, 0.55, 1);
+    rocket.add(aura);
+
     rocket.position.set(-1.32, 0.08, 0.0);
     this.pivot.add(rocket);
-    this.activeRockets.push({ mesh: rocket, flame, life: 0, maxLife: 1.05, speed: 4.8 });
+    this.activeRockets.push({ mesh: rocket, flame, aura, life: 0, maxLife: 1.05, speed: 5.0 });
 
-    // Kick recoil backward (+X) + muzzle flash burst
-    this.recoil = 0.22;
-    this.muzzleLight.position.set(-1.45, 0.08, 0.0);
-    this.muzzleLight.intensity = 6.5;
+    // Expanding 3D Muzzle Shockwave Ring!
+    const ringGeo = new THREE.RingGeometry(0.08, 0.14, 32);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffc069,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(-1.36, 0.08, 0.0);
+    this.pivot.add(ring);
+    this.shockwaves.push({ mesh: ring, age: 0, maxAge: 0.36 });
+
+    // Kick recoil backward (+X) + muzzle flash light + volumetric sprite burst
+    this.recoil = 0.24;
+    this.muzzleLight.position.set(-1.48, 0.08, 0.0);
+    this.muzzleLight.intensity = 9.0;
+    this.muzzleSprite.material.opacity = 1.0;
+    this.muzzleSprite.scale.set(1.05, 1.05, 1);
   }
 
   _spawnSmokePuff(pos) {
-    const puff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.065, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.55 })
+    const puff = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: getSmokeTexture(),
+        color: 0xdbeafe,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      })
     );
     puff.position.copy(pos);
-    puff.position.x += 0.24;
-    puff.position.y += (Math.random() - 0.5) * 0.05;
-    puff.position.z += (Math.random() - 0.5) * 0.05;
+    puff.position.x += 0.28;
+    puff.position.y += (Math.random() - 0.5) * 0.06;
+    puff.position.z += (Math.random() - 0.5) * 0.06;
+    const baseS = 0.16 + Math.random() * 0.08;
+    puff.scale.set(baseS, baseS, 1);
     this.pivot.add(puff);
-    this.smokeParticles.push({ mesh: puff, age: 0, maxAge: 0.55 });
+    this.smokeParticles.push({ mesh: puff, baseS, age: 0, maxAge: 0.62 });
   }
 
   _updateProjectiles(dt) {
-    // Only fire rockets while floating freely in Hero / gliding down (NOT when docked statically in weapon card!)
     if (this.loaded && this.dockProgress < 0.55) {
       this.rocketTimer -= dt;
       if (this.rocketTimer <= 0) {
         this._spawnRocket();
-        this.rocketTimer = 2.6;
+        this.rocketTimer = 2.55;
       }
     }
 
-    // Update recoil & muzzle light decay
     this.recoil = Math.max(0, this.recoil - dt * 1.15);
-    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 28.0);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 34.0);
+    this.muzzleSprite.material.opacity = Math.max(0, this.muzzleSprite.material.opacity - dt * 6.5);
     if (this.gunGroup) {
-      this.gunGroup.position.x = this.recoil * 0.8;
+      this.gunGroup.position.x = this.recoil * 0.82;
     }
 
-    // Update rockets
+    // Expanding muzzle shockwaves
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.age += dt;
+      const k = sw.age / sw.maxAge;
+      sw.mesh.scale.setScalar(1.0 + k * 4.2);
+      sw.mesh.position.x -= dt * 0.65;
+      sw.mesh.material.opacity = Math.max(0, (1 - k) * 0.78);
+      if (sw.age >= sw.maxAge || this.dockProgress > 0.8) {
+        this.pivot.remove(sw.mesh);
+        sw.mesh.geometry.dispose();
+        sw.mesh.material.dispose();
+        this.shockwaves.splice(i, 1);
+      }
+    }
+
+    // Rockets
     for (let i = this.activeRockets.length - 1; i >= 0; i--) {
       const r = this.activeRockets[i];
       r.life += dt;
       r.mesh.position.x -= r.speed * dt;
-      r.flame.scale.set(1, 0.85 + Math.random() * 0.45, 1);
-      if (Math.random() < 0.65 && this.dockProgress < 0.75) {
+      r.flame.scale.set(1, 0.85 + Math.random() * 0.5, 1);
+      r.aura.scale.setScalar(0.48 + Math.random() * 0.22);
+      if (Math.random() < 0.72 && this.dockProgress < 0.75) {
         this._spawnSmokePuff(r.mesh.position);
       }
       if (r.life >= r.maxLife || this.dockProgress > 0.82) {
@@ -263,17 +478,17 @@ export class HeroBazookaRocketGlide {
       }
     }
 
-    // Update white smoke trail puffs
+    // Soft volumetric smoke puffs
     for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
       const s = this.smokeParticles[i];
       s.age += dt;
       const k = s.age / s.maxAge;
-      s.mesh.scale.setScalar(1 + k * 2.4);
-      s.mesh.position.y += dt * 0.22;
-      s.mesh.material.opacity = Math.max(0, (1 - k) * 0.52);
+      const sc = s.baseS * (1 + k * 3.4);
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.position.y += dt * 0.26;
+      s.mesh.material.opacity = Math.max(0, (1 - k) * 0.54);
       if (s.age >= s.maxAge || this.dockProgress > 0.85) {
         this.pivot.remove(s.mesh);
-        s.mesh.geometry.dispose();
         s.mesh.material.dispose();
         this.smokeParticles.splice(i, 1);
       }
@@ -289,10 +504,6 @@ export class HeroBazookaRocketGlide {
     if (!cardVp) return false;
     const cr = cardVp.getBoundingClientRect();
 
-    // Scroll progress:
-    // 0.0 = Hero top (big free-floating Bazooka on the right, wider & taller for rocket flight!)
-    // 0.45 = Mid-page (#why): glides smoothly toward center-right
-    // 1.0 = Reaches #arsenal: docks 100% pixel-perfectly INSIDE the Bazooka NCT weapon card viewport!
     const heroCenterY = hr.top + hr.height * 0.5;
     const cardCenterY = cr.top + cr.height * 0.5;
     const totalTravel = Math.max(200, cardCenterY - heroCenterY);
@@ -300,16 +511,13 @@ export class HeroBazookaRocketGlide {
     const t = Math.max(0, Math.min(1, rawT));
     this.dockProgress = t;
 
-    // Smooth cubic ease
     const s = t * t * (3 - 2 * t);
 
-    // Start frame: slightly wider hero canvas so firing rocket has generous room to fly across!
     const heroLeft = Math.max(0, hr.left - 80);
     const heroTop = hr.top - 24;
     const heroW = Math.min(vw - heroLeft, hr.width + 110);
     const heroH = hr.height + 48;
 
-    // Mid waypoint gentle curve so it feels alive like v1 before snapping cleanly into Card #1!
     const arcX = Math.sin(s * Math.PI) * -42;
 
     const left = heroLeft + (cr.left - heroLeft) * s + arcX;
@@ -335,14 +543,13 @@ export class HeroBazookaRocketGlide {
       this.renderer.setSize(rw, rh, false);
     }
 
-    // Fit camera distance dynamically: larger dramatic presence in Hero -> crisp card-fit when docked!
     if (this.finalSize) {
       const aspect = this.camera.aspect || 1.3;
       const vFov = THREE.MathUtils.degToRad(this.camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
       const distH = (this.finalSize.y * 0.5) / Math.tan(vFov / 2);
       const distW = (Math.max(this.finalSize.x, this.finalSize.z) * 0.5) / Math.tan(hFov / 2);
-      const pad = 1.24 + s * 0.22; // Hero big (1.24) -> Card neat fit (1.46)
+      const pad = 1.24 + s * 0.22;
       const dist = Math.max(distH, distW, this.radius * 1.35) * pad;
       this.camera.position.set(0, 0.22, dist);
       this.camera.lookAt(0, 0, 0);
@@ -360,12 +567,13 @@ export class HeroBazookaRocketGlide {
 
     this._updateProjectiles(dt);
 
-    // Pose transition:
-    // Hero (t=0): angled hero showcase pose (shows glowing green NCT logo + firing barrel!)
-    // Docked (t=1): calm subtle sway matching all other weapon cards!
+    // Sweeping specular glint across the steel tube + subtle audio-reactive green rim pulse
+    this.glintLight.position.set(Math.sin(elapsed * 0.85) * 2.6, 1.35, 2.2);
+    this.lights.rim.intensity = 1.85 + audioReactive.bass * 1.25;
+
     const s = this.dockProgress;
-    const heroYaw = -0.32 + Math.sin(elapsed * 0.55) * 0.14;
-    const heroPitch = 0.08 + Math.cos(elapsed * 0.7) * 0.04;
+    const heroYaw = -0.32 + Math.sin(elapsed * 0.55) * 0.14 + this.mouseX * 0.14;
+    const heroPitch = 0.08 + Math.cos(elapsed * 0.7) * 0.04 + this.mouseY * 0.08;
     const cardYaw = -0.22 + Math.sin(elapsed * 0.65) * 0.24;
 
     this.pivot.rotation.y = heroYaw + (cardYaw - heroYaw) * s;
@@ -377,44 +585,65 @@ export class HeroBazookaRocketGlide {
 }
 
 /**
- * Bounded Interactive 3D Viewer (used by Full 360° Inspector Modal).
+ * Cinema Armory 360° Inspector Modal with REAL Three.js Post-Processing (EffectComposer + UnrealBloomPass)!
+ * Glowing NCT logos, Dragon Cannon embers, Balrog flames, Paladin energy & Zombie eyes radiate true HDR bloom!
  */
 export class BoundedModelViewer {
-  constructor(container, { autoRotate = true, allowZoom = true, accent = 0x4ade80, pad = 1.35 } = {}) {
+  constructor(container, { autoRotate = true, allowZoom = true, accent = 0x4ade80, pad = 1.32 } = {}) {
     this.container = container;
     this.pad = pad;
     this.currentGroup = null;
     this.currentUrl = null;
     this.loadSeq = 0;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(0x000000, 0);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.className = 'bounded-webgl-canvas';
     this.container.prepend(this.renderer.domElement);
 
+    this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+
     this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x060c17);
+    this.scene.fog = new THREE.FogExp2(0x060c17, 0.055);
     const envTex = createStudioEnv(this.renderer);
     if (envTex) this.scene.environment = envTex;
-    addStudioLights(this.scene, accent);
+    this.lights = addStudioLights(this.scene, accent);
 
-    const ringGeo = new THREE.RingGeometry(1.12, 1.18, 64);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: accent,
-      transparent: true,
-      opacity: 0.28,
-      side: THREE.DoubleSide,
-    });
-    this.pedestalRing = new THREE.Mesh(ringGeo, ringMat);
-    this.pedestalRing.rotation.x = -Math.PI / 2;
-    this.pedestalRing.position.y = -1.15;
-    this.scene.add(this.pedestalRing);
+    // Orbiting specular highlight light for crisp interactive metallic sheen
+    this.orbitLight = new THREE.PointLight(accent, 2.2, 8.0);
+    this.scene.add(this.orbitLight);
+
+    // Double counter-rotating holographic pedestal rings
+    this.pedestalGroup = new THREE.Group();
+    this.pedestalOuter = new THREE.Mesh(
+      new THREE.RingGeometry(1.12, 1.18, 64),
+      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    this.pedestalOuter.rotation.x = -Math.PI / 2;
+    this.pedestalGroup.add(this.pedestalOuter);
+
+    this.pedestalInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.84, 0.87, 48, 1, 0, Math.PI * 1.45),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    this.pedestalInner.rotation.x = -Math.PI / 2;
+    this.pedestalGroup.add(this.pedestalInner);
+    this.pedestalGroup.position.y = -1.15;
+    this.scene.add(this.pedestalGroup);
 
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.05, 80);
     this.camera.position.set(0, 0.4, 5.2);
+
+    // Real Three.js EffectComposer + UnrealBloomPass + OutputPass
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 460), 0.38, 0.52, 0.84);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -431,12 +660,20 @@ export class BoundedModelViewer {
     this._animate();
   }
 
+  setAccent(accentHex) {
+    this.lights.rim.color.setHex(accentHex);
+    this.orbitLight.color.setHex(accentHex);
+    this.pedestalOuter.material.color.setHex(accentHex);
+  }
+
   resize() {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.bloomPass.resolution.set(w, h);
     if (this._lastFit) {
       this._fitCamera(this._lastFit.finalSize, this._lastFit.radius, this._lastFit.kind, false);
     }
@@ -453,7 +690,7 @@ export class BoundedModelViewer {
     const distS = radius / Math.sin(Math.min(vFov, hFov) / 2);
     const dist = Math.max(distH, distW, distS * 0.88) * this.pad;
 
-    this.controls.minDistance = dist * 0.55;
+    this.controls.minDistance = dist * 0.5;
     this.controls.maxDistance = dist * 2.1;
 
     if (resetAngle) {
@@ -463,12 +700,13 @@ export class BoundedModelViewer {
       this.controls.target.set(0, 0, 0);
       this.controls.update();
     }
-    this.pedestalRing.position.y = -(finalSize.y * 0.5) - 0.14;
+    this.pedestalGroup.position.y = -(finalSize.y * 0.5) - 0.14;
     const ringScale = Math.max(0.65, Math.min(1.4, Math.max(finalSize.x, finalSize.z) * 0.5));
-    this.pedestalRing.scale.setScalar(ringScale);
+    this.pedestalGroup.scale.setScalar(ringScale);
   }
 
-  async loadModel(url, { kind = 'weapon', yawOffset = 0, onLoading } = {}) {
+  async loadModel(url, { kind = 'weapon', yawOffset = 0, accent = 0x4ade80, onLoading } = {}) {
+    this.setAccent(accent);
     if (this.currentUrl === url && this.currentGroup) return;
     const seq = ++this.loadSeq;
     this.currentUrl = url;
@@ -481,7 +719,7 @@ export class BoundedModelViewer {
         this.scene.remove(this.currentGroup);
         this.currentGroup = null;
       }
-      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.5, kind);
+      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.5, kind, this.maxAniso);
       wrapper.rotation.y = yawOffset;
       this.currentGroup = wrapper;
       this.scene.add(wrapper);
@@ -499,13 +737,16 @@ export class BoundedModelViewer {
     if (this.currentGroup) {
       this.currentGroup.position.y = Math.sin(t * 1.6) * 0.04;
     }
+    this.pedestalInner.rotation.z = t * 0.65;
+    this.orbitLight.position.set(Math.cos(t * 0.9) * 2.8, 1.1, Math.sin(t * 0.9) * 2.8);
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 }
 
 /**
  * Single Shared Scissor-Rendered WebGL Engine for ALL Weapon & Zombie Cards!
+ * Upgraded to full MeshPhysicalMaterial + 8x Anisotropy + 7-panel HDR Studio PMREM!
  */
 export class CardModelShelf {
   constructor() {
@@ -524,10 +765,11 @@ export class CardModelShelf {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.20;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setScissorTest(true);
 
+    this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.envTex = createStudioEnv(this.renderer);
     this.slots = new Map();
     this.clock = new THREE.Clock();
@@ -558,7 +800,7 @@ export class CardModelShelf {
   register(el, { url, kind = 'weapon', accent = 0x4ade80, yawOffset = 0 }) {
     const scene = new THREE.Scene();
     if (this.envTex) scene.environment = this.envTex;
-    addStudioLights(scene, accent);
+    const lights = addStudioLights(scene, accent);
 
     const camera = new THREE.PerspectiveCamera(34, 1.6, 0.05, 50);
     camera.position.set(0, 0.2, 4.4);
@@ -569,6 +811,7 @@ export class CardModelShelf {
       kind,
       yawOffset,
       scene,
+      lights,
       camera,
       wrapper: null,
       visible: false,
@@ -602,7 +845,7 @@ export class CardModelShelf {
     try {
       const raw = await loadCachedGLB(slot.url);
       if (!this.slots.has(slot.el)) return;
-      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.35, slot.kind);
+      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.35, slot.kind, this.maxAniso);
       slot.wrapper = wrapper;
       slot.finalSize = finalSize;
       slot.radius = radius;
@@ -653,10 +896,12 @@ export class CardModelShelf {
       slot.camera.lookAt(0, 0, 0);
 
       if (slot.hovered) {
-        slot.hoverSpin += dt * 1.45;
+        slot.hoverSpin += dt * 1.55;
+        slot.lights.rim.intensity = 2.6;
       } else {
         const target = Math.round(slot.hoverSpin / (Math.PI * 2)) * (Math.PI * 2);
         slot.hoverSpin += (target - slot.hoverSpin) * Math.min(1, dt * 4.5);
+        slot.lights.rim.intensity = 1.85 + audioReactive.bass * 0.65;
       }
       const idleSway =
         slot.kind === 'zombie'

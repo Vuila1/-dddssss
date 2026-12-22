@@ -1,6 +1,6 @@
 import './style.css';
 import { BgAtmosphere } from './scene/BgAtmosphere.js';
-import { HeroBazookaRocketGlide, BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
+import { HeroBazookaRocketGlide, BoundedModelViewer, CardModelShelf, audioReactive } from './scene/RealModelEngine.js';
 import { DualMapCompare3D } from './scene/DualMapCompare3D.js';
 import { WEAPONS, ZOMBIES } from './data/serverContent.js';
 
@@ -33,17 +33,136 @@ function fmtMMSS(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// 1. Subtle Ambient Background Canvas
+// 0. Background Music + Web Audio API Analyser feeding Three.js Audio-Reactive Shaders!
+function initBgmAudio() {
+  const audio = $('bgmAudio');
+  const btn = $('bgmToggleBtn');
+  const label = $('bgmLabel');
+  if (!audio || !btn) return;
+
+  audio.volume = 0.38;
+  let userMuted = localStorage.getItem('nct_bgm_muted') === '1';
+  let audioCtx = null;
+  let analyser = null;
+  let freqData = null;
+
+  function ensureAnalyser() {
+    if (analyser) {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const src = audioCtx.createMediaElementSource(audio);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.82;
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+    } catch {
+      // Fallback: plain HTMLAudio playback still works smoothly!
+    }
+  }
+
+  function syncUi() {
+    const playing = !audio.paused && !audio.muted;
+    btn.classList.toggle('playing', playing);
+    btn.classList.toggle('waiting', !playing && !userMuted);
+    if (label) {
+      label.textContent = playing ? 'Nhạc nền' : userMuted ? 'Đã tắt' : 'Bật nhạc';
+    }
+  }
+
+  async function startPlayback() {
+    ensureAnalyser();
+    try {
+      await audio.play();
+      syncUi();
+      return true;
+    } catch {
+      syncUi();
+      return false;
+    }
+  }
+
+  // Pump live bass/energy into Three.js scenes smoothly
+  function tickAudioReactive() {
+    requestAnimationFrame(tickAudioReactive);
+    if (analyser && freqData && !audio.paused) {
+      analyser.getByteFrequencyData(freqData);
+      let bassSum = 0;
+      for (let i = 0; i < 8; i++) bassSum += freqData[i];
+      let totalSum = 0;
+      for (let i = 0; i < 32; i++) totalSum += freqData[i];
+      const targetBass = (bassSum / (8 * 255));
+      const targetEnergy = (totalSum / (32 * 255));
+      audioReactive.bass += (targetBass - audioReactive.bass) * 0.18;
+      audioReactive.energy += (targetEnergy - audioReactive.energy) * 0.14;
+    } else {
+      audioReactive.bass *= 0.92;
+      audioReactive.energy *= 0.92;
+    }
+  }
+  tickAudioReactive();
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!audio.paused) {
+      audio.pause();
+      userMuted = true;
+      localStorage.setItem('nct_bgm_muted', '1');
+      syncUi();
+    } else {
+      userMuted = false;
+      localStorage.setItem('nct_bgm_muted', '0');
+      startPlayback();
+    }
+  });
+
+  // Auto-start seamlessly on first load or first user interaction (respects browser autoplay policy!)
+  if (!userMuted) {
+    startPlayback().then((ok) => {
+      if (ok) return;
+      const unlock = () => {
+        if (userMuted) return;
+        startPlayback().then((started) => {
+          if (started) {
+            window.removeEventListener('pointerdown', unlock);
+            window.removeEventListener('keydown', unlock);
+            window.removeEventListener('touchstart', unlock);
+            window.removeEventListener('wheel', unlock);
+          }
+        });
+      };
+      window.addEventListener('pointerdown', unlock, { passive: true });
+      window.addEventListener('keydown', unlock, { passive: true });
+      window.addEventListener('touchstart', unlock, { passive: true });
+      window.addEventListener('wheel', unlock, { passive: true });
+    });
+  } else {
+    syncUi();
+  }
+}
+
+initBgmAudio();
+
+// 1. Custom GLSL Audio-Reactive Atmospheric Backdrop
 new BgAtmosphere($('bg-canvas'));
 
-// 2. Shared Scissor-Rendered 3D Card Shelf (renders all weapons except Bazooka which glides from Hero!)
+// 2. Shared Scissor-Rendered 3D Card Shelf (Full CS2 PBR ORM + MeshPhysicalMaterial)
 const cardShelf = new CardModelShelf();
 
-// 3. Full 360° Model Inspector Modal (lazy-created on first click)
+// 3. Full 360° Armory Inspector Modal (with Real Three.js UnrealBloomPass!)
 let modalViewer = null;
 const modal = $('inspectorModal');
 
 function openInspector({ title, tag, desc, modelUrl, kind, accent, yawOffset = 0 }) {
+  const accentHex = ACCENT_HEX[accent] || 0x4ade80;
   $('modalTitle').textContent = title;
   $('modalTag').textContent = tag;
   $('modalDesc').textContent = desc;
@@ -55,7 +174,7 @@ function openInspector({ title, tag, desc, modelUrl, kind, accent, yawOffset = 0
     modalViewer = new BoundedModelViewer($('modalViewport'), {
       autoRotate: true,
       allowZoom: true,
-      accent: ACCENT_HEX[accent] || 0x4ade80,
+      accent: accentHex,
       pad: 1.32,
     });
   }
@@ -63,6 +182,7 @@ function openInspector({ title, tag, desc, modelUrl, kind, accent, yawOffset = 0
   modalViewer.loadModel(modelUrl, {
     kind,
     yawOffset,
+    accent: accentHex,
     onLoading: (busy) => {
       const el = $('modalLoader');
       if (el) el.style.display = busy ? 'flex' : 'none';
@@ -81,7 +201,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modal.classList.contains('open')) closeInspector();
 });
 
-// 4. Render All Weapons Grid (no filter bar; Bazooka card #1 receives the gliding Hero Bazooka!)
+// 4. Render All Weapons Grid (Bazooka card #1 receives the gliding Hero Bazooka!)
 const weaponGrid = $('weaponGrid');
 weaponGrid.innerHTML = WEAPONS.map(
   (w) => `
@@ -101,7 +221,6 @@ weaponGrid.innerHTML = WEAPONS.map(
 ).join('');
 
 weaponGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
-  // Bazooka NCT is rendered by HeroBazookaRocketGlide (flies from Hero -> docks right into #bazookaCardViewport!)
   if (vp.id === 'bazookaCardViewport') return;
   cardShelf.register(vp, {
     url: vp.dataset.modelUrl,
@@ -176,7 +295,7 @@ zombieGrid.addEventListener('click', (e) => {
   }
 });
 
-// 7. Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway Viewer (below <footer>!)
+// 7. Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway + CS 1.6 vs CS2 Cast!
 new DualMapCompare3D($('map3dStage'), {
   dividerEl: $('map3dDivider'),
   handleEl: $('map3dHandle'),

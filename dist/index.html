@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-DpBGC2rA.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-RHPtwhov.css">
+  <script type="module" crossorigin src="./assets/index-DSCYcUSN.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DJa-iaSR.css">
 </head>
 <body>
   <!-- Subtle Ambient 3D Particle Backdrop -->
@@ -36,6 +36,10 @@
     </nav>
 
     <div class="nav-actions">
+      <button type="button" class="bgm-pill" id="bgmToggleBtn" title="Bật / Tắt nhạc nền" aria-label="Bật hoặc tắt nhạc nền">
+        <span class="bgm-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="bgm-label" id="bgmLabel">Nhạc nền</span>
+      </button>
       <div class="live-chip" id="navLiveChip" title="Trạng thái máy chủ thời gian thực">
         <span class="pulse-dot" id="navLiveDot"></span>
         <span id="navLiveText">Đang kết nối...</span>
@@ -317,5 +321,6 @@
     </div>
   </div>
 
+  <audio id="bgmAudio" src="./assets/bgm.mp3" loop preload="metadata" crossorigin="anonymous"></audio>
 </body>
 </html>

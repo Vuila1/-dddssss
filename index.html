@@ -34,6 +34,10 @@
     </nav>
 
     <div class="nav-actions">
+      <button type="button" class="bgm-pill" id="bgmToggleBtn" title="Bật / Tắt nhạc nền" aria-label="Bật hoặc tắt nhạc nền">
+        <span class="bgm-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="bgm-label" id="bgmLabel">Nhạc nền</span>
+      </button>
       <div class="live-chip" id="navLiveChip" title="Trạng thái máy chủ thời gian thực">
         <span class="pulse-dot" id="navLiveDot"></span>
         <span id="navLiveText">Đang kết nối...</span>
@@ -315,6 +319,7 @@
     </div>
   </div>
 
+  <audio id="bgmAudio" src="./assets/bgm.mp3" loop preload="metadata" crossorigin="anonymous"></audio>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

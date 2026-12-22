@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { loadCachedGLB } from './RealModelEngine.js';
+import { loadCachedGLB, createStudioEnv, upgradeToPhysicalPBR } from './RealModelEngine.js';
 
 /**
  * Procedural atmospheric SkyDome matching the real CS2 Italy sunlit sky (bright horizon + pastel blue/pink clouds)
@@ -90,8 +90,6 @@ function createSkyDome({ topHex, midHex, horizonHex, sunHex, cloudTintHex, cloud
 
 /**
  * Animated Source 2 Crystal-Clear Shallow Water Shader for CS2 zm_flood!
- * - Looking down: ~82% transparent so sunlit mossy cobblestones & crisp building shadows shine cleanly through!
- * - Grazing angles: gentle animated ripples, subtle Fresnel sky reflection & sparkling sun glints (zero white glare!).
  */
 function createCs2WaterMaterial() {
   return new THREE.ShaderMaterial({
@@ -103,7 +101,7 @@ function createCs2WaterMaterial() {
       uSunDir: { value: new THREE.Vector3(-0.55, 0.62, -0.56).normalize() },
       uSkyCol: { value: new THREE.Color('#c7daf8') },
       uWaterTint: { value: new THREE.Color('#193424') },
-      uSunCol: { value: new THREE.Color('#fff1d0') },
+      uSunCol: { value: new THREE.Color('#fff2d2') },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -136,22 +134,22 @@ function createCs2WaterMaterial() {
         float hx = wave(p + vec2(e, 0.0), uTime);
         float hz = wave(p + vec2(0.0, e), uTime);
 
-        vec3 n = normalize(vec3((h0 - hx) * 1.8, 1.0, (h0 - hz) * 1.8));
+        vec3 n = normalize(vec3((h0 - hx) * 1.9, 1.0, (h0 - hz) * 1.9));
         vec3 v = normalize(cameraPosition - vWorldPos);
 
-        // Fresnel: crystal clear looking straight into riverbed, soft sky sheen at grazing angles
         float ndv = max(dot(n, v), 0.0);
         float fresnel = pow(1.0 - ndv, 3.2);
 
-        // Subtle animated caustics shimmer
-        float caustic = smoothstep(0.35, 0.92, h0 * 0.5 + 0.5) * 0.14;
+        // Animated underwater sun caustics web
+        float c1 = sin(p.x * 5.2 + uTime * 1.3) * cos(p.y * 5.4 - uTime * 1.1);
+        float c2 = sin((p.x + p.y) * 4.1 - uTime * 0.9);
+        float caustic = pow(max(0.0, (c1 + c2) * 0.5 + 0.5), 3.0) * 0.20;
 
-        // Crisp sun micro-sparkles on wave crests (clamped so never washes out white!)
         vec3 halfV = normalize(uSunDir + v);
-        float spec = pow(max(dot(n, halfV), 0.0), 96.0) * 0.55;
+        float spec = pow(max(dot(n, halfV), 0.0), 108.0) * 0.62;
 
         vec3 col = mix(uWaterTint, uSkyCol, fresnel * 0.52) + uSunCol * (spec + caustic);
-        float alpha = clamp(0.16 + fresnel * 0.42 + spec * 0.35, 0.14, 0.62);
+        float alpha = clamp(0.15 + fresnel * 0.42 + spec * 0.36, 0.13, 0.60);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -159,9 +157,173 @@ function createCs2WaterMaterial() {
 }
 
 /**
- * Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway Comparator (placed below <footer>).
- * - LEFT half: real 3D zm_flood_cs16.glb (chateau.wad + itsitaly.wad + CS 1.6 sky)
- * - RIGHT half: real 3D zm_flood_cs2.glb (CS2 pak01_dir.vpk PBR + real PCFSoftShadowMap sun shadows + animated clear Source 2 water + sunlit CS2 sky!)
+ * Floating golden sunlit dust motes for the CS2 HD side (gives Source 2 atmospheric depth!).
+ */
+function createSunlitDustMotes() {
+  const count = 180;
+  const pos = new Float32Array(count * 3);
+  const phase = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 11.2;
+    pos[i * 3 + 1] = -1.2 + Math.random() * 3.4;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 8.4;
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      attribute float aPhase;
+      uniform float uTime;
+      varying float vAlpha;
+      void main() {
+        vec3 p = position;
+        p.y += sin(uTime * 0.55 + aPhase) * 0.16;
+        p.x += cos(uTime * 0.35 + aPhase * 1.4) * 0.14;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(28.0 / max(-mv.z, 2.0), 1.5, 5.5);
+        vAlpha = 0.25 + 0.25 * sin(uTime * 1.4 + aPhase * 2.0);
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float a = smoothstep(0.5, 0.05, d) * vAlpha;
+        gl_FragColor = vec4(1.0, 0.96, 0.84, a);
+      }
+    `,
+  });
+  return { points: new THREE.Points(geo, mat), mat };
+}
+
+/**
+ * Synchronized 1:1 Character & Zombie Cast standing on REAL zm_flood floor slabs:
+ * - Dragging the split divider transforms classic CS 1.6 CT/T + Old Zombies -> CS2 HD CT/T + New Zombies!
+ */
+const MAP_CHARACTER_CAST = [
+  // Center courtyard (straddling the 50% split line!)
+  {
+    id: 'boomer',
+    oldUrl: './models/cs16_zm_boomer.glb',
+    newUrl: './models/zm_boomer.glb',
+    pos: [-0.52, -1.539, 0.85],
+    yaw: 0.25,
+    height: 1.18,
+    kind: 'zombie',
+  },
+  {
+    id: 'china',
+    oldUrl: './models/cs16_zm_china.glb',
+    newUrl: './models/zm_china.glb',
+    pos: [1.15, -1.539, -0.35],
+    yaw: -0.35,
+    height: 1.08,
+    kind: 'zombie',
+  },
+  {
+    id: 'stamper',
+    oldUrl: './models/cs16_zm_stamper.glb',
+    newUrl: './models/zm_stamper.glb',
+    pos: [-2.15, -1.539, -0.75],
+    yaw: 0.55,
+    height: 1.08,
+    kind: 'zombie',
+  },
+  // Classic Human CT vs CS2 HD SAS CT standing on the foreground stone ledge & wooden shack roof!
+  {
+    id: 'ct_shack',
+    oldUrl: './models/cs16_ct.glb',
+    newUrl: './models/cs2_ct.glb',
+    pos: [4.35, -0.764, 3.25],
+    yaw: -2.4,
+    height: 1.08,
+    kind: 'human',
+  },
+  {
+    id: 'ct_courtyard',
+    oldUrl: './models/cs16_ct.glb',
+    newUrl: './models/cs2_ct.glb',
+    pos: [2.25, -1.539, 1.55],
+    yaw: -0.75,
+    height: 1.08,
+    kind: 'human',
+  },
+  // Classic Human T vs CS2 HD Phoenix T standing on the upper middle stone bridge!
+  {
+    id: 't_bridge',
+    oldUrl: './models/cs16_t.glb',
+    newUrl: './models/cs2_t.glb',
+    pos: [-0.25, -0.192, -0.82],
+    yaw: 0.12,
+    height: 1.08,
+    kind: 'human',
+  },
+];
+
+function placeStandingActor(rawModel, { pos, yaw, height, isCs2, maxAniso }) {
+  rawModel.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(rawModel);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const curH = Math.max(size.y, 0.001);
+  const s = height / curH;
+
+  const holder = new THREE.Group();
+  // Shift model so its bottom feet touch exact Y=0 and X/Z centered
+  rawModel.position.set(-center.x, -box.min.y, -center.z);
+  holder.add(rawModel);
+  holder.scale.setScalar(s);
+
+  const root = new THREE.Group();
+  root.add(holder);
+  root.position.set(pos[0], pos[1], pos[2]);
+  root.rotation.y = yaw;
+
+  if (isCs2) {
+    upgradeToPhysicalPBR(rawModel, 'zombie', maxAniso);
+    rawModel.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+  } else {
+    // Classic CS 1.6 GoldSrc pixel-art look: NearestFilter, flat matte lighting, zero shadows
+    rawModel.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m.map) {
+            m.map.colorSpace = THREE.SRGBColorSpace;
+            m.map.magFilter = THREE.NearestFilter;
+            m.map.minFilter = THREE.NearestMipmapLinearFilter;
+            m.map.needsUpdate = true;
+          }
+          if ('roughness' in m) m.roughness = 0.92;
+          if ('metalness' in m) m.metalness = 0.02;
+        }
+      }
+    });
+  }
+
+  return root;
+}
+
+/**
+ * Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway Comparator (below <footer>).
+ * - LEFT half: real 3D zm_flood_cs16.glb + CS 1.6 Urban CT, Terrorist T, & Old GoldSrc Zombies!
+ * - RIGHT half: real 3D zm_flood_cs2.glb + CS2 HD SAS CT, Phoenix T, & NCT CS2 HD Zombies + real sun shadows + animated clear Source 2 water + sunlit dust motes!
  */
 export class DualMapCompare3D {
   constructor(stageEl, { dividerEl, handleEl, loaderEl, btnReset, btnAutoRot } = {}) {
@@ -174,6 +336,7 @@ export class DualMapCompare3D {
     this.loaded = false;
     this.visible = false;
     this.waterMat = createCs2WaterMaterial();
+    this.actorPairs = [];
     this.clock = new THREE.Clock();
 
     this.renderer = new THREE.WebGLRenderer({
@@ -183,7 +346,7 @@ export class DualMapCompare3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -191,7 +354,9 @@ export class DualMapCompare3D {
     this.renderer.domElement.className = 'map3d-canvas';
     this.stageEl.prepend(this.renderer.domElement);
 
-    // Camera starts at South slightly-West low noclip angle (matches real CS2 zm_flood noclip screenshots!)
+    this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    this.envTex = createStudioEnv(this.renderer);
+
     this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 220);
     this.defaultCamPos = new THREE.Vector3(-1.4, 2.35, 13.4);
     this.camera.position.copy(this.defaultCamPos);
@@ -202,14 +367,14 @@ export class DualMapCompare3D {
     this.controls.enablePan = false;
     this.controls.enableZoom = true;
     this.controls.target.set(0.2, -0.35, -0.2);
-    this.controls.minDistance = 6.0;
+    this.controls.minDistance = 4.5;
     this.controls.maxDistance = 24.0;
     this.controls.maxPolarAngle = Math.PI * 0.52;
     this.controls.minPolarAngle = 0.16;
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.65;
 
-    // SCENE A (LEFT): Classic CS 1.6 GoldSrc zm_flood (flat radiosity lighting, no harsh real-time shadows)
+    // SCENE A (LEFT): Classic CS 1.6 GoldSrc zm_flood + CS 1.6 characters & old zombies
     this.sceneOld = new THREE.Scene();
     this.sceneOld.add(
       createSkyDome({
@@ -226,8 +391,9 @@ export class DualMapCompare3D {
     sun16.position.set(8, 16, 10);
     this.sceneOld.add(sun16);
 
-    // SCENE B (RIGHT): NCT CS2 HD Source 2 zm_flood + real crisp sun shadows onto riverbed + sunlit sky!
+    // SCENE B (RIGHT): NCT CS2 HD Source 2 zm_flood + CS2 CT/T + NCT HD Zombies + Real Sun Shadows + Sunlit Dust Motes!
     this.sceneNew = new THREE.Scene();
+    if (this.envTex) this.sceneNew.environment = this.envTex;
     this.sceneNew.add(
       createSkyDome({
         topHex: '#89b1f5',
@@ -255,9 +421,12 @@ export class DualMapCompare3D {
     sun2.shadow.normalBias = 0.03;
     this.sceneNew.add(sun2);
 
-    const fill2 = new THREE.DirectionalLight(0xa6c8ff, 0.48);
+    const fill2 = new THREE.DirectionalLight(0xa6c8ff, 0.52);
     fill2.position.set(10, 7, 11);
     this.sceneNew.add(fill2);
+
+    this.dustMotes = createSunlitDustMotes();
+    this.sceneNew.add(this.dustMotes.points);
 
     this._bindSplitControls();
     if (btnReset) {
@@ -362,7 +531,6 @@ export class DualMapCompare3D {
         if (!obj.isMesh) return;
         const m = obj.material;
         if (m && m.name === 'cs2_water') {
-          // Replace static water with animated crystal-clear Fresnel Source 2 water shader!
           obj.material = this.waterMat;
           obj.castShadow = false;
           obj.receiveShadow = false;
@@ -373,9 +541,11 @@ export class DualMapCompare3D {
         obj.receiveShadow = true;
         if (m) {
           m.side = THREE.FrontSide;
+          if ('envMapIntensity' in m) m.envMapIntensity = 0.42;
+          if (m.normalMap) m.normalScale?.set(1.22, 1.22);
           if (m.map) {
             m.map.colorSpace = THREE.SRGBColorSpace;
-            m.map.anisotropy = 8;
+            m.map.anisotropy = this.maxAniso;
           }
         }
       });
@@ -384,10 +554,50 @@ export class DualMapCompare3D {
       this.sceneNew.add(mNew);
 
       if (this.loaderEl) this.loaderEl.style.display = 'none';
+
+      // Stream synchronized CS 1.6 vs CS2 characters & old vs new zombies right into zm_flood!
+      this._loadCharacterCast();
     } catch (err) {
       console.error('[DualMapCompare3D] failed to load 3D maps', err);
       if (this.loaderEl) this.loaderEl.textContent = 'Không tải được bản đồ 3D';
     }
+  }
+
+  async _loadCharacterCast() {
+    await Promise.allSettled(
+      MAP_CHARACTER_CAST.map(async (spec, idx) => {
+        try {
+          const [oldRaw, newRaw] = await Promise.all([
+            loadCachedGLB(spec.oldUrl),
+            loadCachedGLB(spec.newUrl),
+          ]);
+          const oldActor = placeStandingActor(oldRaw, {
+            pos: spec.pos,
+            yaw: spec.yaw,
+            height: spec.height,
+            isCs2: false,
+            maxAniso: this.maxAniso,
+          });
+          const newActor = placeStandingActor(newRaw, {
+            pos: spec.pos,
+            yaw: spec.yaw,
+            height: spec.height,
+            isCs2: true,
+            maxAniso: this.maxAniso,
+          });
+          this.sceneOld.add(oldActor);
+          this.sceneNew.add(newActor);
+          this.actorPairs.push({
+            oldActor,
+            newActor,
+            baseYaw: spec.yaw,
+            phase: idx * 1.15,
+          });
+        } catch (err) {
+          console.warn('[DualMapCompare3D] skipped actor pair', spec.id, err);
+        }
+      })
+    );
   }
 
   resize() {
@@ -406,19 +616,32 @@ export class DualMapCompare3D {
     const h = this.stageEl.clientHeight;
     if (w < 4 || h < 4) return;
 
-    this.waterMat.uniforms.uTime.value = this.clock.getElapsedTime();
+    const elapsed = this.clock.getElapsedTime();
+    this.waterMat.uniforms.uTime.value = elapsed;
+    this.dustMotes.mat.uniforms.uTime.value = elapsed;
+
+    // Synchronized subtle idle breathing / head-turn sway on both CS 1.6 and CS2 cast 1:1!
+    for (const pair of this.actorPairs) {
+      const sway = Math.sin(elapsed * 1.25 + pair.phase) * 0.08;
+      const breath = 1.0 + Math.sin(elapsed * 2.1 + pair.phase) * 0.015;
+      pair.oldActor.rotation.y = pair.baseYaw + sway;
+      pair.newActor.rotation.y = pair.baseYaw + sway;
+      pair.oldActor.scale.y = breath;
+      pair.newActor.scale.y = breath;
+    }
+
     this.controls.update();
 
     const splitPx = Math.floor(w * this.splitRatio);
     this.renderer.setViewport(0, 0, w, h);
 
-    // LEFT: CS 1.6 Gốc
+    // LEFT: CS 1.6 Gốc (map + CS 1.6 CT/T + old GoldSrc Zombies)
     if (splitPx > 0) {
       this.renderer.setScissor(0, 0, splitPx, h);
       this.renderer.render(this.sceneOld, this.camera);
     }
 
-    // RIGHT: NCT CS2 HD (with real sun shadows & animated clear water!)
+    // RIGHT: NCT CS2 HD (map + CS2 CT/T + NCT HD Zombies + sun shadows + clear water + sunlit dust)
     if (w - splitPx > 0) {
       this.renderer.setScissor(splitPx, 0, w - splitPx, h);
       this.renderer.render(this.sceneNew, this.camera);
