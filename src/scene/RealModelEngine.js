@@ -254,9 +254,13 @@ function addStudioLights(scene, accentHex = 0x4ade80) {
  * - Smooth Scroll Glide that docks 100% pixel-perfectly INSIDE #bazookaCardViewport (becoming calm once docked!).
  */
 export class HeroBazookaRocketGlide {
-  constructor(heroAnchorEl, getTargetCardViewportFn) {
+  constructor(heroAnchorEl, getTargetCardViewportFn, { gateAnchorEl = null, onLoaded = null } = {}) {
     this.heroAnchorEl = heroAnchorEl;
     this.getTargetCardViewport = getTargetCardViewportFn;
+    this.gateAnchorEl = gateAnchorEl;
+    this.onLoaded = onLoaded;
+    this.gateActive = Boolean(gateAnchorEl);
+    this.gateBlend = this.gateActive ? 1.0 : 0.0; // 1 = centered over Biohazard gate emblem, 0 = normal Hero->Card glide!
     this.gunGroup = null;
     this.pivot = new THREE.Group();
     this.loaded = false;
@@ -352,12 +356,18 @@ export class HeroBazookaRocketGlide {
       this.pivot.add(wrapper);
       this._buildHoverRocket();
       this.loaded = true;
+      if (this.onLoaded) this.onLoaded();
       const cardVp = this.getTargetCardViewport();
       const loader = cardVp?.querySelector('.model-loading');
       if (loader) loader.remove();
     } catch (err) {
       console.error('[HeroBazookaRocketGlide] failed', err);
+      if (this.onLoaded) this.onLoaded();
     }
+  }
+
+  releaseGate() {
+    this.gateActive = false;
   }
 
   _buildHoverRocket() {
@@ -458,7 +468,8 @@ export class HeroBazookaRocketGlide {
 
   _updateProjectiles(dt, elapsed) {
     if (this.loaded && this.hoverRocket) {
-      const inHero = this.dockProgress < 0.45;
+      // Wait until the user clicks through the Biohazard entry gate before launching the Hero rocket!
+      const inHero = this.dockProgress < 0.45 && !this.gateActive && this.gateBlend < 0.35;
       if (inHero && !this.rocketLaunched) {
         this.rocketLaunched = true;
         this._triggerMuzzleShot();
@@ -537,7 +548,7 @@ export class HeroBazookaRocketGlide {
     }
   }
 
-  _updateGlideRect() {
+  _updateGlideRect(dt = 0.016) {
     const hr = this.heroAnchorEl.getBoundingClientRect();
     const cardVp = this.getTargetCardViewport();
     const vh = window.innerHeight || 900;
@@ -545,6 +556,11 @@ export class HeroBazookaRocketGlide {
 
     if (!cardVp) return false;
     const cr = cardVp.getBoundingClientRect();
+
+    // Smoothly blend out of the fullscreen Biohazard entry gate -> Hero background!
+    const targetGate = this.gateActive ? 1.0 : 0.0;
+    this.gateBlend += (targetGate - this.gateBlend) * Math.min(1, dt * 4.8);
+    if (!this.gateActive && this.gateBlend < 0.005) this.gateBlend = 0;
 
     const heroCenterY = hr.top + hr.height * 0.5;
     const cardCenterY = cr.top + cr.height * 0.5;
@@ -554,40 +570,52 @@ export class HeroBazookaRocketGlide {
     this.dockProgress = t;
 
     // Layer switch:
-    // - In Hero & mid-glide: z-index: 1 (BEHIND <main> text layer, completely open & unbounded across full viewport!)
+    // - On Entry Gate: z-index: 125 (floats live right over the glowing spinning Biohazard emblem!)
+    // - In Hero & mid-glide: z-index: 1 (BEHIND <main> text layer, completely open & unbounded!)
     // - Once docked inside Card #1: z-index: 4 (sits cleanly inside #bazookaCardViewport above card glass!)
-    this.stageWrap.style.zIndex = t > 0.78 ? '4' : '1';
+    if (this.gateBlend > 0.08) {
+      this.stageWrap.style.zIndex = '125';
+    } else {
+      this.stageWrap.style.zIndex = t > 0.78 ? '4' : '1';
+    }
 
-    // Hide canvas cleanly once the Bazooka card has scrolled well above the viewport
     const cardOffTop = cr.bottom < -40;
     const heroOffBottom = hr.top > vh + 80;
-    const outOfView = cardOffTop || heroOffBottom;
+    const outOfView = this.gateBlend <= 0.01 && (cardOffTop || heroOffBottom);
     this.stageWrap.style.visibility = outOfView ? 'hidden' : 'visible';
     if (outOfView) return false;
 
     const s = t * t * (3 - 2 * t);
 
-    // Exact world-plane frustum dimensions at z = 0 (camera sits at z = 6.4)
     const camZ = this.camera.position.z;
     const vFov = THREE.MathUtils.degToRad(this.camera.fov);
     const worldH = 2 * Math.tan(vFov / 2) * camZ;
     const worldW = worldH * (vw / Math.max(1, vh));
 
-    // Start (Hero background): large sweeping open presence on right-center behind text!
     const heroScreenX = vw > 1080 ? vw * 0.68 : vw * 0.5;
     const heroScreenY = vw > 1080 ? Math.min(vh * 0.47, hr.top + hr.height * 0.52) : hr.top + hr.height * 0.5;
     const heroTargetWpx = vw > 1080 ? Math.min(vw * 0.56, 820) : Math.min(vw * 0.88, 520);
 
-    // End (Docked inside #bazookaCardViewport): exact center & fitted width of Card #1!
     const cardScreenX = cr.left + cr.width * 0.5;
     const cardScreenY = cr.top + cr.height * 0.5;
     const cardTargetWpx = cr.width * 0.80;
 
-    // Smooth curved flight path across the full viewport (zero box cropping!)
     const arcX = Math.sin(s * Math.PI) * -55;
-    const screenX = heroScreenX + (cardScreenX - heroScreenX) * s + arcX;
-    const screenY = heroScreenY + (cardScreenY - heroScreenY) * s;
-    const targetWpx = heroTargetWpx + (cardTargetWpx - heroTargetWpx) * s;
+    let screenX = heroScreenX + (cardScreenX - heroScreenX) * s + arcX;
+    let screenY = heroScreenY + (cardScreenY - heroScreenY) * s;
+    let targetWpx = heroTargetWpx + (cardTargetWpx - heroTargetWpx) * s;
+
+    // Blend toward the Biohazard emblem center while the entry gate is open!
+    if (this.gateBlend > 0.001 && this.gateAnchorEl) {
+      const gr = this.gateAnchorEl.getBoundingClientRect();
+      const gateX = gr.width > 10 ? gr.left + gr.width * 0.5 : vw * 0.5;
+      const gateY = gr.height > 10 ? gr.top + gr.height * 0.5 : vh * 0.44;
+      const gateWpx = Math.min(vw * 0.72, 460);
+      const gb = this.gateBlend * this.gateBlend * (3 - 2 * this.gateBlend);
+      screenX = screenX + (gateX - screenX) * gb;
+      screenY = screenY + (gateY - screenY) * gb;
+      targetWpx = targetWpx + (gateWpx - targetWpx) * gb;
+    }
 
     const worldX = (screenX / vw - 0.5) * worldW;
     const worldY = (0.5 - screenY / vh) * worldH;
@@ -607,22 +635,24 @@ export class HeroBazookaRocketGlide {
     requestAnimationFrame(() => this._animate());
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
-    const visible = this._updateGlideRect();
+    const visible = this._updateGlideRect(dt);
     if (!visible) return;
 
     this._updateProjectiles(dt, elapsed);
 
-    // Sweeping specular glint across the steel tube + subtle audio-reactive green rim pulse
     this.glintLight.position.set(this.pivot.position.x + Math.sin(elapsed * 0.85) * 2.4, (this._baseWorldY || 0) + 1.4, 2.6);
     this.lights.rim.intensity = 1.85 + audioReactive.bass * 1.25;
 
     const s = this.dockProgress;
+    const gb = this.gateBlend;
     const heroYaw = -0.26 + Math.sin(elapsed * 0.55) * 0.14 + this.mouseX * 0.14;
     const heroPitch = 0.08 + Math.cos(elapsed * 0.7) * 0.04 + this.mouseY * 0.08;
     const cardYaw = -0.22 + Math.sin(elapsed * 0.65) * 0.24;
+    const gateYaw = -0.34 + Math.sin(elapsed * 0.9) * 0.32 + this.mouseX * 0.22;
 
-    this.pivot.rotation.y = heroYaw + (cardYaw - heroYaw) * s;
-    this.pivot.rotation.x = heroPitch * (1 - s);
+    const normalYaw = heroYaw + (cardYaw - heroYaw) * s;
+    this.pivot.rotation.y = normalYaw + (gateYaw - normalYaw) * gb;
+    this.pivot.rotation.x = heroPitch * (1 - s) * (1 - gb) + (0.08 + this.mouseY * 0.12) * gb;
     this.pivot.position.y = (this._baseWorldY || 0) + Math.sin(elapsed * 1.7) * (0.09 * (1 - s) + 0.03 * s);
 
     this.renderer.render(this.scene, this.camera);

@@ -124,32 +124,22 @@ function initBgmAudio() {
     }
   });
 
-  // Auto-start seamlessly on first load or first user interaction (respects browser autoplay policy!)
-  if (!userMuted) {
-    startPlayback().then((ok) => {
-      if (ok) return;
-      const unlock = () => {
-        if (userMuted) return;
-        startPlayback().then((started) => {
-          if (started) {
-            window.removeEventListener('pointerdown', unlock);
-            window.removeEventListener('keydown', unlock);
-            window.removeEventListener('touchstart', unlock);
-            window.removeEventListener('wheel', unlock);
-          }
-        });
-      };
-      window.addEventListener('pointerdown', unlock, { passive: true });
-      window.addEventListener('keydown', unlock, { passive: true });
-      window.addEventListener('touchstart', unlock, { passive: true });
-      window.addEventListener('wheel', unlock, { passive: true });
-    });
+  // When the Biohazard Click-to-Enter Gate is present, wait for the user's enter click to launch BGM cleanly!
+  if (!$('entryGate') && !userMuted) {
+    startPlayback();
   } else {
     syncUi();
   }
+  return {
+    unlockAndPlay() {
+      userMuted = false;
+      localStorage.setItem('nct_bgm_muted', '0');
+      return startPlayback();
+    },
+  };
 }
 
-initBgmAudio();
+const bgmCtrl = initBgmAudio();
 
 // 1. Custom GLSL Audio-Reactive Atmospheric Backdrop
 new BgAtmosphere($('bg-canvas'));
@@ -247,8 +237,77 @@ weaponGrid.addEventListener('click', (e) => {
   }
 });
 
-// 5. Hero Big Rocket-Firing Bazooka -> Glides smoothly down into Card #1 (#bazookaCardViewport)!
-new HeroBazookaRocketGlide($('heroModelAnchor'), () => $('bazookaCardViewport'));
+// 5. Hero Big Rocket-Firing Bazooka -> Starts live over Biohazard Entry Gate -> Glides into Hero -> Docks in Card #1!
+let bazookaLoaded = false;
+const heroBazooka = new HeroBazookaRocketGlide(
+  $('heroModelAnchor'),
+  () => $('bazookaCardViewport'),
+  {
+    gateAnchorEl: $('entryEmblemStage'),
+    onLoaded: () => {
+      bazookaLoaded = true;
+    },
+  }
+);
+
+// 5b. Loading & Click-to-Enter Gate (Biohazard ☣ + Live 3D Bazooka + Instant BGM Unlock!)
+(function initEntryGate() {
+  const gate = $('entryGate');
+  const fill = $('entryProgressFill');
+  const pctEl = $('entryPercent');
+  const statusEl = $('entryStatusText');
+  const enterBtn = $('entryEnterBtn');
+  if (!gate) {
+    document.body.classList.remove('gate-locked');
+    heroBazooka.releaseGate();
+    return;
+  }
+
+  let progress = 0;
+  let gateReady = false;
+  let entered = false;
+
+  const tickLoad = () => {
+    if (entered) return;
+    const cap = bazookaLoaded ? 100 : 88;
+    const step = bazookaLoaded ? 7.5 : 3.2;
+    progress = Math.min(cap, progress + step);
+    if (fill) fill.style.width = `${Math.round(progress)}%`;
+    if (pctEl) pctEl.textContent = `${Math.round(progress)}%`;
+
+    if (progress >= 100 && bazookaLoaded) {
+      gateReady = true;
+      gate.classList.add('ready');
+      if (enterBtn) enterBtn.disabled = false;
+      if (statusEl) statusEl.textContent = 'HỆ THỐNG 3D SẴN SÀNG';
+      return;
+    }
+    requestAnimationFrame(tickLoad);
+  };
+  requestAnimationFrame(tickLoad);
+
+  function enterSite() {
+    if (!gateReady || entered) return;
+    entered = true;
+    // Start BGM cleanly inside the user click gesture (100% bypasses browser autoplay blocks!)
+    if (bgmCtrl && bgmCtrl.unlockAndPlay) {
+      bgmCtrl.unlockAndPlay();
+    }
+    heroBazooka.releaseGate();
+    document.body.classList.remove('gate-locked');
+    gate.classList.add('dismissed');
+    setTimeout(() => gate.remove(), 700);
+  }
+
+  gate.addEventListener('click', enterSite);
+  if (enterBtn) enterBtn.addEventListener('click', (e) => { e.stopPropagation(); enterSite(); });
+  window.addEventListener('keydown', (e) => {
+    if (!entered && gateReady && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      enterSite();
+    }
+  });
+})();
 
 // 6. Render Zombie Classes Grid
 const zombieGrid = $('zombieGrid');
