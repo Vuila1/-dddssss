@@ -227,62 +227,63 @@ def _rot_xyz_world(rx_deg: float = 0.0, ry_deg: float = 0.0, rz_deg: float = 0.0
     return Ry @ Rx @ Rz
 
 
-# Per-zombie natural in-game combat stances (ZERO T-pose!):
-# Tuple per bone: (down_deg_X, forward_deg_Y, pitch_deg_Z)
-#   down_deg_X: positive drops arm DOWN from horizontal T-pose (+Z for L, -Z for R)
-#   forward_deg_Y: positive swings arm FORWARD toward facing direction
-#   pitch_deg_Z: positive hunches torso / steps leg forward
+# Collision-free in-game combat stances calibrated against exact Valve CS2 bind pose (arm_upper at 39.9° from -Y!):
+# Tuple per bone: (drop_X_deg, yaw_Y_deg, fwd_Z_deg)
+#   drop_X_deg: rotates arm DOWN around X (small 8-15° for A-pose meshes so arms stay cleanly OUTSIDE ribs/belly/dress!)
+#   yaw_Y_deg : swings horizontal arm around Y toward front (used for T-pose China Zombie Jiangshi pose!)
+#   fwd_Z_deg : swings hanging arm / elbow / leg STRAIGHT FORWARD along facing axis (at shoulder width — ZERO chest clipping!)
 ZOMBIE_POSES = {
     "zm_boomer": {
-        "spine_1": (0, 0, 8), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
-        "arm_upper_l": (48, 22, 0), "arm_lower_l": (12, 34, 0),
-        "arm_upper_r": (52, 28, 0), "arm_lower_r": (8, 42, 0),
+        # Wide heavy butcher stance: arms stay clearly OUTSIDE wide belly, forearms angled forward holding cleaver!
+        "spine_1": (0, 0, 5), "spine_2": (0, 0, 6), "head_0": (0, 0, -6),
+        "arm_upper_l": (8, 0, 18), "arm_lower_l": (0, 0, 32),
+        "arm_upper_r": (10, 0, 26), "arm_lower_r": (0, 0, 38),
+        "leg_upper_l": (0, 0, 6), "leg_lower_l": (0, 0, -8),
+        "leg_upper_r": (0, 0, -5), "leg_lower_r": (0, 0, -6),
+    },
+    "zm_china": {
+        # Classic iconic Jiangshi pose: horizontal T-pose arms swung cleanly forward at shoulder width (ZERO chest crossing!)
+        "spine_1": (0, 0, 5), "spine_2": (0, 0, 6), "head_0": (0, 0, -6),
+        "arm_upper_l": (14, 68, 0), "arm_lower_l": (10, 4, 0),
+        "arm_upper_r": (14, 68, 0), "arm_lower_r": (10, 4, 0),
+        "leg_upper_l": (0, 0, 8), "leg_lower_l": (0, 0, -10),
+        "leg_upper_r": (0, 0, -5), "leg_lower_r": (0, 0, -8),
+    },
+    "zm_banshee": {
+        # Eerie witch pose: arms stay outside dark gown, forearms lifted slightly forward like summoning bats!
+        "spine_1": (0, 0, 4), "spine_2": (0, 0, 5), "head_0": (0, 0, -5),
+        "arm_upper_l": (6, 0, 20), "arm_lower_l": (0, 0, 42),
+        "arm_upper_r": (6, 0, 28), "arm_lower_r": (0, 0, 48),
+    },
+    "zm_stamper": {
+        # T-pose mesh -> drop 48° so arms rest cleanly OUTSIDE coffin (38° from vertical), elbows angled forward!
+        "spine_1": (0, 0, 7), "spine_2": (0, 0, 8), "head_0": (0, 0, -8),
+        "arm_upper_l": (48, 12, 24), "arm_lower_l": (0, 0, 36),
+        "arm_upper_r": (48, 12, 24), "arm_lower_r": (0, 0, 36),
         "leg_upper_l": (0, 0, 8), "leg_lower_l": (0, 0, -10),
         "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -8),
     },
-    "zm_china": {
-        # Classic iconic Jiangshi arms-forward hopping pose!
-        "spine_1": (0, 0, 6), "spine_2": (0, 0, 7), "head_0": (0, 0, -6),
-        "arm_upper_l": (22, 76, 0), "arm_lower_l": (4, 18, 0),
-        "arm_upper_r": (22, 76, 0), "arm_lower_r": (4, 18, 0),
-        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
-        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -10),
-    },
-    "zm_banshee": {
-        # Eerie witch clawing / bat-summon stance
-        "spine_1": (0, 0, 5), "spine_2": (0, 0, 6), "head_0": (0, 0, -5),
-        "arm_upper_l": (44, 38, 0), "arm_lower_l": (-10, 48, 0),
-        "arm_upper_r": (40, 46, 0), "arm_lower_r": (-14, 54, 0),
-    },
-    "zm_stamper": {
-        # Heavy coffin-slammer hunched combat stance
-        "spine_1": (0, 0, 10), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
-        "arm_upper_l": (56, 36, 0), "arm_lower_l": (6, 46, 0),
-        "arm_upper_r": (56, 36, 0), "arm_lower_r": (6, 46, 0),
-        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
-        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -10),
-    },
     "zm_sting_finger": {
-        # Agile predator ready to lunge-claw with right arm thrust forward
-        "spine_1": (0, 0, 9), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
-        "arm_upper_l": (54, 24, 0), "arm_lower_l": (8, 42, 0),
-        "arm_upper_r": (36, 56, 0), "arm_lower_r": (-4, 34, 0),
-        "leg_upper_l": (0, 0, 12), "leg_lower_l": (0, 0, -16),
-        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -12),
+        # Agile predator stance: left arm poised outside hip, right arm raised forward ready to whip-claw!
+        "spine_1": (0, 0, 6), "spine_2": (0, 0, 7), "head_0": (0, 0, -7),
+        "arm_upper_l": (12, 0, 18), "arm_lower_l": (0, 0, 34),
+        "arm_upper_r": (4, 0, 46), "arm_lower_r": (0, 0, 32),
+        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -12),
+        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -8),
     },
     "zm_baltazar": {
-        # Broad cyber-demon brawler combat guard stance
-        "spine_1": (0, 0, 6), "spine_2": (0, 0, 8), "head_0": (0, 0, -8),
-        "arm_upper_l": (50, 32, 0), "arm_lower_l": (-12, 56, 0),
-        "arm_upper_r": (50, 32, 0), "arm_lower_r": (-12, 56, 0),
-        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
-        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -10),
+        # Broad armored cyber-brawler stance: arms kept OUTSIDE chest armor, forearms raised forward in boxer guard!
+        "spine_1": (0, 0, 5), "spine_2": (0, 0, 6), "head_0": (0, 0, -6),
+        "arm_upper_l": (8, 0, 24), "arm_lower_l": (0, 0, 46),
+        "arm_upper_r": (8, 0, 24), "arm_lower_r": (0, 0, 46),
+        "leg_upper_l": (0, 0, 8), "leg_lower_l": (0, 0, -10),
+        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -8),
     },
 }
 
 
 def apply_zombie_combat_pose(name_stem: str, mode: str, bones: list, sm: dict, p: np.ndarray, n: np.ndarray):
-    """Apply smooth Linear Blend Skinning (LBS) to take CS2 zombies out of T-pose into real combat stances!"""
+    """Apply smooth Linear Blend Skinning (LBS) to pose CS2 zombies cleanly with ZERO torso/arm clipping!"""
     pose = ZOMBIE_POSES.get(name_stem)
     if not pose or not bones:
         return p, n
@@ -293,7 +294,6 @@ def apply_zombie_combat_pose(name_stem: str, mode: str, bones: list, sm: dict, p
 
     front_sign = -1.0 if mode == "zombie_flip" else 1.0  # -X is front for zombie_flip, +X for zombie
 
-    # 1. Compute bind-pose world matrices M_bind[i]
     nb = len(bones)
     bind_local = [np.eye(4, dtype=np.float64) for _ in range(nb)]
     bind_world = [np.eye(4, dtype=np.float64) for _ in range(nb)]
@@ -305,20 +305,21 @@ def apply_zombie_combat_pose(name_stem: str, mode: str, bones: list, sm: dict, p
         par = b.get("parent", -1)
         bind_world[i] = bind_world[par] @ m if par >= 0 else m
 
-    # 2. Compute posed world matrices applying world-axis delta rotations around each bone's joint pivot!
     posed_world = [np.eye(4, dtype=np.float64) for _ in range(nb)]
     for i, b in enumerate(bones):
         par = b.get("parent", -1)
         base_m = posed_world[par] @ bind_local[i] if par >= 0 else bind_local[i].copy()
         bname = b.get("name", "")
         if bname in pose:
-            down_deg, fwd_deg, pitch_deg = pose[bname]
+            drop_x, yaw_y, fwd_z = pose[bname]
             is_right = bname.endswith("_r")
-            rx = -down_deg if is_right else down_deg
-            ry = (-fwd_deg if is_right else fwd_deg) * front_sign
-            rz = (pitch_deg if bname.startswith("leg_") else -pitch_deg) * front_sign
+            rx = -drop_x if is_right else drop_x
+            ry = (-yaw_y if is_right else yaw_y) * front_sign
+            # For limbs pointing DOWN (-Y: arms & legs), Rz(+front_sign * deg) swings them FORWARD!
+            # For spine/head pointing UP (+Y), Rz(-front_sign * deg) leans them FORWARD!
+            is_down_limb = bname.startswith("arm_") or bname.startswith("leg_")
+            rz = (fwd_z if is_down_limb else -fwd_z) * front_sign
             R_world = _rot_xyz_world(rx, ry, rz)
-            # Rotate around joint pivot in world space: T(piv) * R_world * T(-piv) * base_m
             piv = base_m[:3, 3].copy()
             base_m[:3, :3] = R_world @ base_m[:3, :3]
             base_m[:3, 3] = piv
