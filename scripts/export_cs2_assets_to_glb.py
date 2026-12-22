@@ -41,12 +41,12 @@ WEAPONS = [
 ]
 
 ZOMBIES = [
-    ("zm_boomer", 2.6, 512),
-    ("zm_china", 2.6, 512),
-    ("zm_banshee", 2.6, 512),
-    ("zm_stamper", 2.6, 512),
-    ("zm_sting_finger", 2.6, 512),
-    ("zm_baltazar", 2.6, 512),
+    ("zm_boomer", 2.6, 512, "zombie_flip"),
+    ("zm_china", 2.6, 512, "zombie_flip"),
+    ("zm_banshee", 2.6, 512, "zombie_flip"),
+    ("zm_stamper", 2.6, 512, "zombie"),
+    ("zm_sting_finger", 2.6, 512, "zombie_flip"),
+    ("zm_baltazar", 2.6, 512, "zombie_flip"),
 ]
 
 
@@ -72,43 +72,61 @@ def pad4(b: bytes, fill: bytes = b"\x00") -> bytes:
     return b if rem == 0 else b + fill * (4 - rem)
 
 
-def strip_balrog9_forearms(p: np.ndarray, idx: np.ndarray) -> np.ndarray:
-    """Remove the two disconnected 109-triangle bare human forearm cylinders from balrog9 dc0."""
+def filter_balrog9_right_gauntlet(bones: list, sm: dict, p: np.ndarray, idx: np.ndarray) -> np.ndarray:
+    """
+    In bind pose, Balrog-9's Left & Right gauntlets overlap at (0,0,0) AND carry bare human forearms!
+    Keep ONLY the complete Right Gauntlet (weapon_hand_r subtree excluding upper arm bone 20 & forearm tube)
+    so the gauntlet renders 100% cleanly with zero self-clipping and zero bare human skin!
+    """
+    r_bones = {1}
+    changed = True
+    while changed:
+        changed = False
+        for i, b in enumerate(bones):
+            if b.get("parent") in r_bones and i not in r_bones:
+                r_bones.add(i)
+                changed = True
+    r_bones.discard(20)  # drop cs16_rbone_r_upperr (bare upper arm)
+
+    sk_raw = sm.get("skinIndices", [])
     tris = idx.reshape(-1, 3)
-    q = np.round(p * 20.0).astype(np.int64)
-    _, inv = np.unique(q, axis=0, return_inverse=True)
-    n = int(inv.max()) + 1
-    parent = list(range(n))
+    if len(sk_raw) == len(p) * 4:
+        sk0 = np.asarray(sk_raw, dtype=np.int32).reshape(-1, 4)[:, 0]
+        keep_mask = np.array([int(sk0[a]) in r_bones for a, b, c in tris], dtype=bool)
+        tris = tris[keep_mask]
 
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
+    # Also remove any disconnected bare forearm tube component (>10u long & <=130 tris)
+    if len(tris) > 0:
+        q = np.round(p * 20.0).astype(np.int64)
+        _, inv = np.unique(q, axis=0, return_inverse=True)
+        n = int(inv.max()) + 1
+        parent = list(range(n))
 
-    for a, b, c in tris:
-        ra, rb, rc = find(int(inv[a])), find(int(inv[b])), find(int(inv[c]))
-        parent[rb] = ra
-        parent[rc] = ra
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
 
-    comps = {}
-    for ti, (a, b, c) in enumerate(tris):
-        comps.setdefault(find(int(inv[a])), []).append(ti)
+        for a, b, c in tris:
+            ra, rb, rc = find(int(inv[a])), find(int(inv[b])), find(int(inv[c]))
+            parent[rb] = ra
+            parent[rc] = ra
 
-    keep_tris = []
-    removed = 0
-    for root_id, t_list in comps.items():
-        vs = p[tris[t_list].reshape(-1)]
-        span = vs.max(0) - vs.min(0)
-        # Forearm tubes are exactly 109 tris each and span >10 units along Y (sleeve length)
-        if len(t_list) <= 130 and float(span[1]) > 10.5:
-            removed += len(t_list)
-            continue
-        keep_tris.extend(t_list)
+        comps = {}
+        for ti, (a, b, c) in enumerate(tris):
+            comps.setdefault(find(int(inv[a])), []).append(ti)
 
-    if removed > 0:
-        print(f"  [balrog9] stripped {removed} human forearm triangles cleanly")
-    return tris[keep_tris].reshape(-1).astype(np.uint32)
+        keep_tris = []
+        for t_list in comps.values():
+            vs = p[tris[t_list].reshape(-1)]
+            span = vs.max(0) - vs.min(0)
+            if len(t_list) <= 130 and float(span[1]) > 10.0:
+                continue
+            keep_tris.extend(t_list)
+        tris = tris[keep_tris]
+
+    return tris.reshape(-1).astype(np.uint32)
 
 
 def transform_coords(arr: np.ndarray, mode: str) -> np.ndarray:
@@ -119,16 +137,22 @@ def transform_coords(arr: np.ndarray, mode: str) -> np.ndarray:
         out[:, 0] = -arr[:, 2]
         out[:, 1] = arr[:, 1]
         out[:, 2] = arr[:, 0]
+    elif mode == "zombie_flip":
+        # 180° around Y from zombie -> (+z, y, -x) [det = +1], upright facing +Z camera!
+        out[:, 0] = arr[:, 2]
+        out[:, 1] = arr[:, 1]
+        out[:, 2] = -arr[:, 0]
     elif mode == "side":
         # weapons: +Y=barrel length, +Z=up, +X=width -> (-y, z, -x) [det = +1]
         out[:, 0] = -arr[:, 1]
         out[:, 1] = arr[:, 2]
         out[:, 2] = -arr[:, 0]
     elif mode == "bazooka_smd":
-        # v_bazooka.smd: +X=barrel length (forward), +Y=left, +Z=up -> (x, z, -y) [det = +1]
-        out[:, 0] = arr[:, 0]
+        # v_bazooka.smd rotated 180° around Y so the glowing green NCT logo faces +Z camera directly!
+        # (x, z, -y) -> (-x, z, +y) [det = +1]
+        out[:, 0] = -arr[:, 0]
         out[:, 1] = arr[:, 2]
-        out[:, 2] = -arr[:, 1]
+        out[:, 2] = arr[:, 1]
     else:  # "front" (dual_balrog1, zm_nukebomb)
         out[:, 0] = arr[:, 0]
         out[:, 1] = arr[:, 2]
@@ -300,7 +324,8 @@ def convert_json_to_glb(src_json: Path, out_glb: Path, target_size: float, max_t
     data = json.loads(src_json.read_text(encoding="utf-8"))
     meshes_in = data.get("meshes", [])
     name_stem = src_json.stem
-    is_zombie = (mode == "zombie")
+    is_zombie = mode.startswith("zombie")
+    bones = data.get("bones", [])
     submeshes = []
 
     for sm in meshes_in:
@@ -339,9 +364,11 @@ def convert_json_to_glb(src_json: Path, out_glb: Path, target_size: float, max_t
             if idx.size < 3:
                 continue
 
-        # Strip severed human forearm cylinders off balrog9!
-        if name_stem == "balrog9" and sm_name.endswith("_dc0"):
-            idx = strip_balrog9_forearms(p, idx)
+        # Keep ONLY clean Right Gauntlet (zero overlapping L/R clipping, zero human forearms!)
+        if name_stem == "balrog9":
+            idx = filter_balrog9_right_gauntlet(bones, sm, p, idx)
+            if idx.size < 3:
+                continue
 
         # Compact vertex buffer to only referenced vertices
         uniq, inv = np.unique(idx, return_inverse=True)
@@ -507,10 +534,10 @@ def main():
         src = CACHE_ROOT / "weapons" / f"{name}.json"
         if src.exists():
             convert_json_to_glb(src, OUT_DIR / f"{name}.glb", target_size=sz, max_tex=mt, mode=mode)
-    for name, sz, mt in ZOMBIES:
+    for name, sz, mt, zmode in ZOMBIES:
         src = CACHE_ROOT / "chars_3p" / f"{name}.json"
         if src.exists():
-            convert_json_to_glb(src, OUT_DIR / f"{name}.glb", target_size=sz, max_tex=mt, mode="zombie")
+            convert_json_to_glb(src, OUT_DIR / f"{name}.glb", target_size=sz, max_tex=mt, mode=zmode)
 
 
 if __name__ == "__main__":

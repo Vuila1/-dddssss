@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-Chq1Ydl1.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CdBbKt9O.css">
+  <script type="module" crossorigin src="./assets/index-Z1HxpBvR.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BTXFRt21.css">
 </head>
 <body>
   <!-- Subtle Ambient 3D Particle Backdrop -->
@@ -29,10 +29,10 @@
 
     <nav class="nav-links" aria-label="Điều hướng chính">
       <a href="#showcase">Xưởng 3D</a>
-      <a href="#evolution">1.6 vs CS2</a>
       <a href="#arsenal">Kho Vũ Khí</a>
       <a href="#zombies">Zombie &amp; Boss</a>
       <a href="#status">Trạng Thái</a>
+      <a href="#map3d">Soi Map 3D</a>
     </nav>
 
     <div class="nav-actions">
@@ -48,7 +48,7 @@
   </header>
 
   <main>
-    <!-- SECTION 1: HERO -->
+    <!-- SECTION 1: HERO (Borderless free-floating 3D Bazooka glides into Showcase on scroll!) -->
     <section class="hero" id="hero">
       <div class="hero-grid">
         <div class="hero-content">
@@ -71,8 +71,8 @@
               <span>Tham Gia Discord Chờ Ngày Mở Server</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
-            <a href="#arsenal" class="btn btn-ghost btn-lg">
-              <span>Xem Kho Vũ Khí 3D</span>
+            <a href="#map3d" class="btn btn-ghost btn-lg">
+              <span>Soi Map zm_flood 3D 360°</span>
             </a>
           </div>
 
@@ -96,34 +96,27 @@
           </div>
         </div>
 
-        <!-- Bounded Hero Real 3D Bazooka Frame -->
-        <div class="hero-3d-frame glass" id="heroModelBox" title="Kéo chuột để xoay mô hình Bazooka 3D thật">
-          <div class="frame-top-badge">
-            <span class="pulse-dot"></span>
-            <span>MODEL IN-GAME THẬT • BAZOOKA NCT</span>
-          </div>
-          <div class="stage-loader" id="heroLoader">Đang tải mô hình 3D thật...</div>
-          <div class="frame-bottom-hint">↻ Kéo để xoay 360°</div>
-        </div>
+        <!-- Invisible borderless anchor for free-floating 3D Bazooka (glides down into #showcase!) -->
+        <div class="hero-3d-anchor" id="heroModelAnchor" aria-hidden="true"></div>
       </div>
     </section>
 
-    <!-- SECTION 2: BOUNDED INTERACTIVE 3D SHOWCASE -->
+    <!-- SECTION 2: INTERACTIVE 3D SHOWCASE (Glide Target Frame) -->
     <section class="section showcase-section" id="showcase">
       <div class="section-head">
         <span class="eyebrow">INTERACTIVE 3D SHOWCASE</span>
         <h2>Soi Trực Tiếp Mô Hình 3D Trong Game</h2>
-        <p>Toàn bộ tài nguyên đều lấy trực tiếp từ bản dựng CS2 hiện tại của server. Kéo chuột trong khung để xoay 360° hoặc phóng to từng góc.</p>
+        <p>Cuộn xuống là mô hình 3D tự đáp gọn vào khung. Kéo chuột trực tiếp trong khung để xoay 360° từng mẫu.</p>
       </div>
 
       <div class="showcase-stage">
-        <div class="drag-zone glass" id="showcaseViewport" title="Kéo để xoay 360° • Cuộn chuột để phóng to/thu nhỏ">
+        <div class="drag-zone glass" id="showcaseViewport" title="Kéo chuột để xoay mô hình 3D 360°">
           <div class="frame-top-badge">
             <span class="pulse-dot"></span>
             <span id="activeModelLabel">BAZOOKA NCT</span>
           </div>
           <div class="stage-loader" id="showcaseLoader">Đang tải mô hình 3D...</div>
-          <span class="drag-hint">↻ Kéo để xoay 360° • Cuộn để Zoom</span>
+          <span class="drag-hint">↻ Kéo để xoay 360°</span>
         </div>
 
         <div class="showcase-panel glass">
@@ -138,83 +131,7 @@
       </div>
     </section>
 
-    <!-- SECTION 3: ZM_FLOOD CS 1.6 vs NCT CS2 HD COMPARISON -->
-    <section class="section evolution-section" id="evolution">
-      <div class="section-head">
-        <span class="eyebrow">TỪ KÝ ỨC 1.6 LÊN COUNTER-STRIKE 2</span>
-        <h2>Nâng Cấp Đồ Họa — Giữ Trọn Lối Chơi NTC Xưa</h2>
-        <p>Kéo thanh gạt ở giữa để so sánh trực tiếp bản đồ huyền thoại <strong>zm_flood</strong> giữa phiên bản CS 1.6 gốc và bản nâng cấp dành riêng cho NCT CS2.</p>
-      </div>
-
-      <div class="compare-shell glass">
-        <div class="compare-stage" id="compareStage" style="--split: 52%;">
-          <!-- Bottom Layer: CS2 HD (Right side revealed) -->
-          <img
-            src="./assets/zm_flood_cs2_hd.webp"
-            alt="zm_flood phiên bản nâng cấp đồ họa NCT CS2 HD"
-            class="compare-img compare-after"
-            draggable="false"
-          />
-
-          <!-- Top Clipped Layer: CS 1.6 Original (Left side revealed) -->
-          <div class="compare-before-wrap">
-            <img
-              src="./assets/zm_flood_cs16.webp"
-              alt="zm_flood phiên bản CS 1.6 gốc"
-              class="compare-img compare-before"
-              draggable="false"
-            />
-          </div>
-
-          <span class="compare-label lbl-left">CS 1.6 GỐC • ZM_FLOOD</span>
-          <span class="compare-label lbl-right">NCT CS2 HD • SOURCE 2</span>
-
-          <div class="compare-divider" aria-hidden="true">
-            <div class="compare-line"></div>
-            <div class="compare-handle">
-              <span>◀</span>
-              <span>▶</span>
-            </div>
-          </div>
-
-          <input
-            type="range"
-            min="2"
-            max="98"
-            value="52"
-            aria-label="Thanh so sánh zm_flood CS 1.6 và NCT CS2 HD"
-            class="compare-range"
-            id="compareRange"
-          />
-        </div>
-
-        <div class="evolution-points">
-          <div class="evo-point">
-            <span class="evo-num">01</span>
-            <div>
-              <strong>Lột Xác Đồ Họa &amp; Ánh Sáng</strong>
-              <p>Vật liệu gạch đá, gỗ, mặt nước và đổ bóng được làm mới hoàn toàn theo chuẩn CS2, mang lại trải nghiệm sắc nét hơn hẳn.</p>
-            </div>
-          </div>
-          <div class="evo-point">
-            <span class="evo-num">02</span>
-            <div>
-              <strong>Bảo Toàn Gần Như Trọn Vẹn Lối Chơi Cũ</strong>
-              <p>Bố cục map, các góc thủ chốt quen thuộc và nhịp độ sinh tồn đặc trưng của NTC 1.6 được giữ nguyên vẹn.</p>
-            </div>
-          </div>
-          <div class="evo-point">
-            <span class="evo-num">03</span>
-            <div>
-              <strong>Tùy Chỉnh Đồng Bộ Từ Map Tới Vũ Khí</strong>
-              <p>Mọi chi tiết từ bản đồ, vũ khí đặc biệt, tạo hình Zombie cho tới âm thanh đều được làm lại mượt mà cho Source 2.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 4: WHY NCT ZMP CS2 -->
+    <!-- SECTION 3: WHY NCT ZMP CS2 -->
     <section class="section" id="why">
       <div class="section-head">
         <span class="eyebrow">TÔN CHỈ PHÁT TRIỂN</span>
@@ -249,7 +166,7 @@
       </div>
     </section>
 
-    <!-- SECTION 5: CUSTOM ARSENAL (EACH CARD = ITS OWN REAL 3D GLB!) -->
+    <!-- SECTION 4: CUSTOM ARSENAL (EACH CARD = ITS OWN REAL 3D GLB!) -->
     <section class="section" id="arsenal">
       <div class="section-head">
         <span class="eyebrow">KHO VŨ KHÍ 3D THỰC TẾ</span>
@@ -268,7 +185,7 @@
       <div class="cards-grid" id="weaponGrid"></div>
     </section>
 
-    <!-- SECTION 6: ZOMBIE CLASSES (EACH CARD = ITS OWN REAL 3P ZOMBIE GLB!) -->
+    <!-- SECTION 5: ZOMBIE CLASSES (EACH CARD = ITS OWN REAL 3P ZOMBIE GLB!) -->
     <section class="section" id="zombies">
       <div class="section-head">
         <span class="eyebrow">ĐỘI HÌNH ZOMBIE &amp; BOSS</span>
@@ -297,7 +214,7 @@
       </div>
     </section>
 
-    <!-- SECTION 7: LIVE TELEMETRY & ROADMAP -->
+    <!-- SECTION 6: LIVE TELEMETRY & ROADMAP -->
     <section class="section" id="status">
       <div class="section-head">
         <span class="eyebrow">TRẠNG THÁI &amp; LỘ TRÌNH</span>
@@ -375,7 +292,7 @@
       </div>
     </section>
 
-    <!-- SECTION 8: FINAL CTA -->
+    <!-- SECTION 7: FINAL CTA -->
     <section class="section cta-section">
       <div class="cta-box glass">
         <img src="./assets/nct-logo.webp" alt="NCT ZMP Emblem" class="cta-emblem" />
@@ -400,6 +317,63 @@
       </div>
     </div>
   </footer>
+
+  <!-- SECTION CUỐI CÙNG DƯỚI FOOTER: SOI MAP 3D 360° ĐỒNG BỘ CS 1.6 vs NCT CS2 (TỰ ẨN TƯỜNG CHẮN CAM!) -->
+  <section class="map3d-section" id="map3d">
+    <div class="map3d-header">
+      <div>
+        <span class="eyebrow">SOI BẢN ĐỒ 3D THỰC TẾ • ĐỒNG BỘ 360°</span>
+        <h2>zm_flood — CS 1.6 Gốc &amp; NCT CS2 HD</h2>
+        <p>Kéo xoay 360° trực tiếp quanh trục tâm bản đồ — bức tường chắn trước hướng camera sẽ tự động ẩn đi để lộ toàn bộ lòng map, đồng bộ 1:1 giữa <strong>CS 1.6 cũ</strong> (trái) và <strong>NCT CS2 mới</strong> (phải).</p>
+      </div>
+      <div class="map3d-actions">
+        <button type="button" class="model-tab active" id="map3dAutoRot">⏸ Tạm dừng xoay</button>
+        <button type="button" class="model-tab" id="map3dReset">↺ Reset góc nhìn</button>
+      </div>
+    </div>
+
+    <div class="map3d-stage" id="map3dStage" style="--map-split: 50%;">
+      <span class="compare-label lbl-left">CS 1.6 GỐC • ZM_FLOOD 3D</span>
+      <span class="compare-label lbl-right">NCT CS2 HD • SOURCE 2 3D</span>
+
+      <div class="stage-loader" id="map3dLoader">Đang tải 2 mô hình bản đồ 3D thực tế...</div>
+
+      <!-- Synchronized center split bar (drag handle left/right to slice between 1.6 & CS2!) -->
+      <div class="map3d-divider" id="map3dDivider" title="Kéo sang trái / phải để so sánh CS 1.6 & CS2">
+        <div class="compare-line"></div>
+        <div class="compare-handle map3d-handle" id="map3dHandle">
+          <span>◀</span>
+          <span>▶</span>
+        </div>
+      </div>
+
+      <span class="map3d-hint">↻ Kéo trên bản đồ để xoay 360° • Cuộn để Zoom • Kéo thanh xanh ở giữa để cắt đôi 1.6 / CS2</span>
+    </div>
+
+    <div class="map3d-notes">
+      <div class="evo-point">
+        <span class="evo-num">01</span>
+        <div>
+          <strong>Đồ Họa &amp; Vật Liệu Nâng Cấp Chuẩn CS2</strong>
+          <p>Toàn bộ tường đá, gỗ, mặt nước và ánh sáng được nâng cấp lên chất liệu Source 2 nhưng giữ nguyên cảm giác không gian quen thuộc.</p>
+        </div>
+      </div>
+      <div class="evo-point">
+        <span class="evo-num">02</span>
+        <div>
+          <strong>Giữ Trọn Lối Chơi NTC 1.6 Xưa</strong>
+          <p>Từng góc thủ chốt, hành lang ngập nước và hầm chui huyền thoại của bản 1.6 đều được bảo toàn gần như nguyên vẹn.</p>
+        </div>
+      </div>
+      <div class="evo-point">
+        <span class="evo-num">03</span>
+        <div>
+          <strong>Tùy Chỉnh Đồng Bộ Toàn Server</strong>
+          <p>Không chỉ bản đồ mà cả vũ khí, Zombie, hiệu ứng và âm thanh đều được làm lại đồng bộ dành riêng cho CS2.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Full 360° Interactive 3D Model Inspector Modal -->
   <div class="inspector-modal" id="inspectorModal" aria-hidden="true">

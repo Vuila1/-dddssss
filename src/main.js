@@ -1,6 +1,7 @@
 import './style.css';
 import { BgAtmosphere } from './scene/BgAtmosphere.js';
-import { BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
+import { HeroToShowcaseGlideViewer, BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
+import { DualMapCompare3D } from './scene/DualMapCompare3D.js';
 import { SHOWCASE_PRESETS, WEAPONS, ZOMBIES } from './data/serverContent.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,31 +33,13 @@ function fmtMMSS(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// 1. Subtle Ambient Background Canvas (particles + grid, never overlaps cards)
+// 1. Subtle Ambient Background Canvas
 new BgAtmosphere($('bg-canvas'));
 
-// 2. Hero Bounded Real 3D Bazooka Viewer (fits cleanly inside its right-hand frame!)
-const heroViewer = new BoundedModelViewer($('heroModelBox'), {
-  autoRotate: true,
-  allowZoom: false,
+// 2. Seamless Hero (Borderless Floating) -> Showcase (Docked in Frame) 3D Stage
+const glideViewer = new HeroToShowcaseGlideViewer($('heroModelAnchor'), $('showcaseViewport'), {
+  loaderEl: $('showcaseLoader'),
   accent: 0x4ade80,
-  pad: 1.32,
-});
-heroViewer.loadModel('./models/bazooka.glb', {
-  kind: 'weapon',
-  yawOffset: Math.PI,
-  onLoading: (busy) => {
-    const el = $('heroLoader');
-    if (el) el.style.display = busy ? 'flex' : 'none';
-  },
-});
-
-// 3. Section 2 Bounded Interactive 3D Showcase Viewer (strictly inside .drag-zone!)
-const showcaseViewer = new BoundedModelViewer($('showcaseViewport'), {
-  autoRotate: true,
-  allowZoom: true,
-  accent: 0x4ade80,
-  pad: 1.36,
 });
 
 function renderShowcaseTabs() {
@@ -85,13 +68,9 @@ function selectShowcasePreset(idx) {
     btn.classList.toggle('active', Number(btn.dataset.preset) === idx);
   });
 
-  showcaseViewer.loadModel(item.modelUrl, {
+  glideViewer.loadModel(item.modelUrl, {
     kind: item.kind,
     yawOffset: item.yawOffset || 0,
-    onLoading: (busy) => {
-      const el = $('showcaseLoader');
-      if (el) el.style.display = busy ? 'flex' : 'none';
-    },
   });
 }
 
@@ -103,41 +82,10 @@ $('showcaseTabs').addEventListener('click', (e) => {
 });
 selectShowcasePreset(0);
 
-// 4. zm_flood CS 1.6 vs NCT CS2 HD Split Comparison Slider
-const compareStage = $('compareStage');
-const compareRange = $('compareRange');
-
-function setCompareSplit(pct) {
-  const clamped = Math.max(2, Math.min(98, Number(pct) || 50));
-  compareStage.style.setProperty('--split', `${clamped}%`);
-  compareRange.value = String(clamped);
-}
-
-compareRange.addEventListener('input', (e) => setCompareSplit(e.target.value));
-
-let draggingCompare = false;
-function updateSplitFromPointer(clientX) {
-  const rect = compareStage.getBoundingClientRect();
-  if (rect.width <= 0) return;
-  const pct = ((clientX - rect.left) / rect.width) * 100;
-  setCompareSplit(pct);
-}
-compareStage.addEventListener('pointerdown', (e) => {
-  draggingCompare = true;
-  compareStage.setPointerCapture(e.pointerId);
-  updateSplitFromPointer(e.clientX);
-});
-compareStage.addEventListener('pointermove', (e) => {
-  if (!draggingCompare) return;
-  updateSplitFromPointer(e.clientX);
-});
-compareStage.addEventListener('pointerup', () => { draggingCompare = false; });
-compareStage.addEventListener('pointercancel', () => { draggingCompare = false; });
-
-// 5. Shared Scissor-Rendered 3D Card Shelf (1 WebGLRenderer for ALL 18 real CS2 models!)
+// 3. Shared Scissor-Rendered 3D Card Shelf (1 WebGLRenderer for ALL 18 real CS2 models!)
 const cardShelf = new CardModelShelf();
 
-// 6. Full 360° Model Inspector Modal (lazy-created on first open)
+// 4. Full 360° Model Inspector Modal (lazy-created on first open)
 let modalViewer = null;
 const modal = $('inspectorModal');
 
@@ -179,7 +127,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modal.classList.contains('open')) closeInspector();
 });
 
-// 7. Render Weapons Grid — Every Card Displays Its Own Real 3D GLB!
+// 5. Render Weapons Grid — Every Card Displays Its Own Real 3D GLB!
 const weaponGrid = $('weaponGrid');
 
 function renderWeapons(category = 'all') {
@@ -241,7 +189,7 @@ $('weaponFilters').addEventListener('click', (e) => {
 });
 renderWeapons('all');
 
-// 8. Render Zombie Classes Grid — Every Card Displays Its Own Real 3P Zombie GLB!
+// 6. Render Zombie Classes Grid — Every Card Displays Its Own Real 3P Zombie GLB!
 const zombieGrid = $('zombieGrid');
 zombieGrid.innerHTML = ZOMBIES.map(
   (z) => `
@@ -286,7 +234,16 @@ zombieGrid.addEventListener('click', (e) => {
   }
 });
 
-// 9. Live Safe Public Telemetry Poll (zero origin IP / zero secrets)
+// 7. Synchronized 360° Dual-Map 3D Cutaway Viewer (below <footer>!)
+new DualMapCompare3D($('map3dStage'), {
+  dividerEl: $('map3dDivider'),
+  handleEl: $('map3dHandle'),
+  loaderEl: $('map3dLoader'),
+  btnReset: $('map3dReset'),
+  btnAutoRot: $('map3dAutoRot'),
+});
+
+// 8. Live Safe Public Telemetry Poll
 async function pollLiveStatus() {
   const endpoints = ['/api/v1/public-status', 'https://nct2.online/api/v1/public-status'];
   let data = null;
