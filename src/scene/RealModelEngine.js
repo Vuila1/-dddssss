@@ -345,26 +345,26 @@ export class HeroBazookaRocketGlide {
   _spawnRocket() {
     const rocket = new THREE.Group();
     const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.052, 0.36, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xe2b14a, metalness: 0.92, roughness: 0.2, clearcoat: 0.4 })
+      new THREE.CylinderGeometry(0.068, 0.068, 0.46, 16),
+      new THREE.MeshPhysicalMaterial({ color: 0xe5b84e, metalness: 0.92, roughness: 0.2, clearcoat: 0.4 })
     );
     body.rotation.z = Math.PI / 2;
     rocket.add(body);
 
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.058, 0.17, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, metalness: 0.5, roughness: 0.25, clearcoat: 0.35 })
+      new THREE.ConeGeometry(0.074, 0.22, 16),
+      new THREE.MeshPhysicalMaterial({ color: 0xef233c, metalness: 0.45, roughness: 0.25, clearcoat: 0.4 })
     );
     cone.rotation.z = Math.PI / 2;
-    cone.position.x = -0.25;
+    cone.position.x = -0.32;
     rocket.add(cone);
 
     const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.056, 0.34, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.95 })
+      new THREE.ConeGeometry(0.072, 0.42, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.96 })
     );
     flame.rotation.z = -Math.PI / 2;
-    flame.position.x = 0.30;
+    flame.position.x = 0.38;
     rocket.add(flame);
 
     // Volumetric glowing thruster aura sprite attached behind rocket tail
@@ -373,18 +373,18 @@ export class HeroBazookaRocketGlide {
         map: getSoftGlowTexture(),
         color: 0xff8c2b,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    aura.position.x = 0.28;
-    aura.scale.set(0.55, 0.55, 1);
+    aura.position.x = 0.36;
+    aura.scale.set(0.68, 0.68, 1);
     rocket.add(aura);
 
     rocket.position.set(-1.32, 0.08, 0.0);
     this.pivot.add(rocket);
-    this.activeRockets.push({ mesh: rocket, flame, aura, life: 0, maxLife: 1.05, speed: 5.0 });
+    this.activeRockets.push({ mesh: rocket, flame, aura, life: 0, maxLife: 1.35, speed: 3.1 });
 
     // Expanding 3D Muzzle Shockwave Ring!
     const ringGeo = new THREE.RingGeometry(0.08, 0.14, 32);
