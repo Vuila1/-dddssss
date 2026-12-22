@@ -579,8 +579,10 @@ export class HeroBazookaRocketGlide {
       this.stageWrap.style.zIndex = t > 0.78 ? '4' : '1';
     }
 
+    const heroSection = this.heroAnchorEl.closest('#hero') || this.heroAnchorEl;
+    const hsr = heroSection.getBoundingClientRect();
     const cardOffTop = cr.bottom < -40;
-    const heroOffBottom = hr.top > vh + 80;
+    const heroOffBottom = hsr.top > vh + 80;
     const outOfView = this.gateBlend <= 0.01 && (cardOffTop || heroOffBottom);
     this.stageWrap.style.visibility = outOfView ? 'hidden' : 'visible';
     if (outOfView) return false;
@@ -592,9 +594,10 @@ export class HeroBazookaRocketGlide {
     const worldH = 2 * Math.tan(vFov / 2) * camZ;
     const worldW = worldH * (vw / Math.max(1, vh));
 
-    const heroScreenX = vw > 1080 ? vw * 0.68 : vw * 0.5;
-    const heroScreenY = vw > 1080 ? Math.min(vh * 0.47, hr.top + hr.height * 0.52) : hr.top + hr.height * 0.5;
-    const heroTargetWpx = vw > 1080 ? Math.min(vw * 0.56, 820) : Math.min(vw * 0.88, 520);
+    // Start (Hero background): large sweeping open presence behind text on BOTH desktop & mobile!
+    const heroScreenX = vw > 1080 ? vw * 0.68 : vw * 0.56;
+    const heroScreenY = vw > 1080 ? Math.min(vh * 0.47, hr.top + hr.height * 0.52) : vh * 0.34;
+    const heroTargetWpx = vw > 1080 ? Math.min(vw * 0.56, 820) : Math.min(vw * 0.88, 360);
 
     const cardScreenX = cr.left + cr.width * 0.5;
     const cardScreenY = cr.top + cr.height * 0.5;
