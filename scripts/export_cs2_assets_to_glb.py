@@ -256,12 +256,13 @@ ZOMBIE_POSES = {
         "arm_upper_r": (6, 0, 28), "arm_lower_r": (0, 0, 48),
     },
     "zm_stamper": {
-        # T-pose mesh -> drop 48° so arms rest cleanly OUTSIDE coffin (38° from vertical), elbows angled forward!
-        "spine_1": (0, 0, 7), "spine_2": (0, 0, 8), "head_0": (0, 0, -8),
-        "arm_upper_l": (48, 12, 24), "arm_lower_l": (0, 0, 36),
-        "arm_upper_r": (48, 12, 24), "arm_lower_r": (0, 0, 36),
-        "leg_upper_l": (0, 0, 8), "leg_lower_l": (0, 0, -10),
-        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -8),
+        # Raw mesh arms start at 59.6° from -Y, coffin spans Z in [-11.8, +11.8].
+        # Drop only 22° (keeps elbows/hands at |Z|>16 cleanly OUTSIDE coffin!), reach forearms forward along +X!
+        "spine_1": (0, 0, 3), "spine_2": (0, 0, 3), "head_0": (0, 0, -4),
+        "arm_upper_l": (22, 0, 26), "arm_lower_l": (0, 0, 42),
+        "arm_upper_r": (22, 0, 26), "arm_lower_r": (0, 0, 42),
+        "leg_upper_l": (0, 0, 6), "leg_lower_l": (0, 0, -8),
+        "leg_upper_r": (0, 0, -5), "leg_lower_r": (0, 0, -6),
     },
     "zm_sting_finger": {
         # Agile predator stance: left arm poised outside hip, right arm raised forward ready to whip-claw!
