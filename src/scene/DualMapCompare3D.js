@@ -205,66 +205,102 @@ function createSunlitDustMotes() {
 }
 
 /**
- * Synchronized 1:1 Character & Zombie Cast standing on REAL zm_flood floor slabs:
- * - Dragging the split divider transforms classic CS 1.6 CT/T + Old Zombies -> CS2 HD CT/T + New Zombies!
+ * Synchronized 1:1 Character & Zombie Cast placed at REAL zm_flood.bsp spawn entities
+ * (`info_player_start` & `info_player_deathmatch`) at EXACT 1:1 real-to-map player scale
+ * (72 GoldSrc units * 12 / 1996 = 0.433 glTF units; Minh Beo = 0.46)!
  */
 const MAP_CHARACTER_CAST = [
-  // Center courtyard (straddling the 50% split line!)
+  // REAL info_player_start CT spawns (Wooden House Roof + South Flooded Courtyard!)
   {
-    id: 'boomer',
-    oldUrl: './models/cs16_zm_boomer.glb',
-    newUrl: './models/zm_boomer.glb',
-    pos: [-0.52, -1.539, 0.85],
-    yaw: 0.25,
-    height: 1.18,
-    kind: 'zombie',
-  },
-  {
-    id: 'china',
-    oldUrl: './models/cs16_zm_china.glb',
-    newUrl: './models/zm_china.glb',
-    pos: [1.15, -1.539, -0.35],
-    yaw: -0.35,
-    height: 1.08,
-    kind: 'zombie',
-  },
-  {
-    id: 'stamper',
-    oldUrl: './models/cs16_zm_stamper.glb',
-    newUrl: './models/zm_stamper.glb',
-    pos: [-2.15, -1.539, -0.75],
-    yaw: 0.55,
-    height: 1.08,
-    kind: 'zombie',
-  },
-  // Classic Human CT vs CS2 HD SAS CT standing on the foreground stone ledge & wooden shack roof!
-  {
-    id: 'ct_shack',
+    id: 'ct_roof_1',
     oldUrl: './models/cs16_ct.glb',
     newUrl: './models/cs2_ct.glb',
-    pos: [4.35, -0.764, 3.25],
-    yaw: -2.4,
-    height: 1.08,
+    pos: [4.768, -0.764, 3.192], // info_player_start (1791, -1289, 176)
+    yaw: -2.25,
+    height: 0.433,
     kind: 'human',
   },
   {
-    id: 'ct_courtyard',
+    id: 'ct_south_right',
     oldUrl: './models/cs16_ct.glb',
     newUrl: './models/cs2_ct.glb',
-    pos: [2.25, -1.539, 1.55],
-    yaw: -0.75,
-    height: 1.08,
+    pos: [0.397, -1.539, 3.198], // info_player_start (1064, -1290, 52)
+    yaw: -2.95,
+    height: 0.433,
     kind: 'human',
   },
-  // Classic Human T vs CS2 HD Phoenix T standing on the upper middle stone bridge!
   {
-    id: 't_bridge',
+    id: 't_south_right',
     oldUrl: './models/cs16_t.glb',
     newUrl: './models/cs2_t.glb',
-    pos: [-0.25, -0.192, -0.82],
-    yaw: 0.12,
-    height: 1.08,
+    pos: [1.100, -1.539, 3.222], // info_player_start (1181, -1294, 52)
+    yaw: -2.75,
+    height: 0.433,
     kind: 'human',
+  },
+  {
+    id: 'ct_south_left',
+    oldUrl: './models/cs16_ct.glb',
+    newUrl: './models/cs2_ct.glb',
+    pos: [-0.565, -1.539, 3.198], // info_player_start (904, -1290, 52)
+    yaw: 2.85,
+    height: 0.433,
+    kind: 'human',
+  },
+  {
+    id: 't_mid_center',
+    oldUrl: './models/cs16_t.glb',
+    newUrl: './models/cs2_t.glb',
+    pos: [-1.160, -1.539, 0.655], // info_player_start (805, -867, 51)
+    yaw: 0.35,
+    height: 0.433,
+    kind: 'human',
+  },
+  // REAL info_player_deathmatch Zombie spawns across the flooded arena!
+  {
+    id: 'zm_boomer_spawn',
+    oldUrl: './models/cs16_zm_boomer.glb',
+    newUrl: './models/zm_boomer.glb',
+    pos: [-1.383, -1.539, -1.004], // info_player_deathmatch (768, -591, 52)
+    yaw: 0.30,
+    height: 0.46,
+    kind: 'zombie',
+  },
+  {
+    id: 'zm_china_spawn',
+    oldUrl: './models/cs16_zm_china.glb',
+    newUrl: './models/zm_china.glb',
+    pos: [-2.086, -1.539, -1.028], // info_player_deathmatch (651, -587, 52)
+    yaw: 0.45,
+    height: 0.433,
+    kind: 'zombie',
+  },
+  {
+    id: 'zm_stamper_spawn',
+    oldUrl: './models/cs16_zm_stamper.glb',
+    newUrl: './models/zm_stamper.glb',
+    pos: [-2.224, -1.539, 0.048], // info_player_deathmatch (628, -766, 51)
+    yaw: 0.52,
+    height: 0.433,
+    kind: 'zombie',
+  },
+  {
+    id: 'zm_boomer_south',
+    oldUrl: './models/cs16_zm_boomer.glb',
+    newUrl: './models/zm_boomer.glb',
+    pos: [0.601, -1.539, 4.124], // info_player_start (1098, -1444, 52)
+    yaw: -2.85,
+    height: 0.46,
+    kind: 'zombie',
+  },
+  {
+    id: 'zm_china_south',
+    oldUrl: './models/cs16_zm_china.glb',
+    newUrl: './models/zm_china.glb',
+    pos: [-0.084, -1.539, 4.070], // info_player_start (984, -1435, 52)
+    yaw: 3.05,
+    height: 0.433,
+    kind: 'zombie',
   },
 ];
 
@@ -357,8 +393,8 @@ export class DualMapCompare3D {
     this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.envTex = createStudioEnv(this.renderer);
 
-    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 220);
-    this.defaultCamPos = new THREE.Vector3(-1.4, 2.35, 13.4);
+    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.08, 220);
+    this.defaultCamPos = new THREE.Vector3(-1.1, 2.05, 11.4);
     this.camera.position.copy(this.defaultCamPos);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -366,9 +402,9 @@ export class DualMapCompare3D {
     this.controls.dampingFactor = 0.065;
     this.controls.enablePan = false;
     this.controls.enableZoom = true;
-    this.controls.target.set(0.2, -0.35, -0.2);
-    this.controls.minDistance = 4.5;
-    this.controls.maxDistance = 24.0;
+    this.controls.target.set(0.0, -0.55, 0.4);
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 22.0;
     this.controls.maxPolarAngle = Math.PI * 0.52;
     this.controls.minPolarAngle = 0.16;
     this.controls.autoRotate = true;

@@ -207,6 +207,150 @@ def filter_balrog9_right_gauntlet(bones: list, sm: dict, p: np.ndarray, idx: np.
     return tris.reshape(-1).astype(np.uint32)
 
 
+def _quat_to_mat3(q) -> np.ndarray:
+    x, y, z, w = float(q[0]), float(q[1]), float(q[2]), float(q[3])
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w),     2 * (x * z + y * w)],
+        [2 * (x * y + z * w),     1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w),     2 * (y * z + x * w),     1 - 2 * (x * x + y * y)],
+    ], dtype=np.float64)
+
+
+def _rot_xyz_world(rx_deg: float = 0.0, ry_deg: float = 0.0, rz_deg: float = 0.0) -> np.ndarray:
+    rx, ry, rz = np.deg2rad([rx_deg, ry_deg, rz_deg])
+    cx, sx = float(np.cos(rx)), float(np.sin(rx))
+    cy, sy = float(np.cos(ry)), float(np.sin(ry))
+    cz, sz = float(np.cos(rz)), float(np.sin(rz))
+    Rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]], dtype=np.float64)
+    Ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], dtype=np.float64)
+    Rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], dtype=np.float64)
+    return Ry @ Rx @ Rz
+
+
+# Per-zombie natural in-game combat stances (ZERO T-pose!):
+# Tuple per bone: (down_deg_X, forward_deg_Y, pitch_deg_Z)
+#   down_deg_X: positive drops arm DOWN from horizontal T-pose (+Z for L, -Z for R)
+#   forward_deg_Y: positive swings arm FORWARD toward facing direction
+#   pitch_deg_Z: positive hunches torso / steps leg forward
+ZOMBIE_POSES = {
+    "zm_boomer": {
+        "spine_1": (0, 0, 8), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
+        "arm_upper_l": (48, 22, 0), "arm_lower_l": (12, 34, 0),
+        "arm_upper_r": (52, 28, 0), "arm_lower_r": (8, 42, 0),
+        "leg_upper_l": (0, 0, 8), "leg_lower_l": (0, 0, -10),
+        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -8),
+    },
+    "zm_china": {
+        # Classic iconic Jiangshi arms-forward hopping pose!
+        "spine_1": (0, 0, 6), "spine_2": (0, 0, 7), "head_0": (0, 0, -6),
+        "arm_upper_l": (22, 76, 0), "arm_lower_l": (4, 18, 0),
+        "arm_upper_r": (22, 76, 0), "arm_lower_r": (4, 18, 0),
+        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
+        "leg_upper_r": (0, 0, -6), "leg_lower_r": (0, 0, -10),
+    },
+    "zm_banshee": {
+        # Eerie witch clawing / bat-summon stance
+        "spine_1": (0, 0, 5), "spine_2": (0, 0, 6), "head_0": (0, 0, -5),
+        "arm_upper_l": (44, 38, 0), "arm_lower_l": (-10, 48, 0),
+        "arm_upper_r": (40, 46, 0), "arm_lower_r": (-14, 54, 0),
+    },
+    "zm_stamper": {
+        # Heavy coffin-slammer hunched combat stance
+        "spine_1": (0, 0, 10), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
+        "arm_upper_l": (56, 36, 0), "arm_lower_l": (6, 46, 0),
+        "arm_upper_r": (56, 36, 0), "arm_lower_r": (6, 46, 0),
+        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
+        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -10),
+    },
+    "zm_sting_finger": {
+        # Agile predator ready to lunge-claw with right arm thrust forward
+        "spine_1": (0, 0, 9), "spine_2": (0, 0, 10), "head_0": (0, 0, -10),
+        "arm_upper_l": (54, 24, 0), "arm_lower_l": (8, 42, 0),
+        "arm_upper_r": (36, 56, 0), "arm_lower_r": (-4, 34, 0),
+        "leg_upper_l": (0, 0, 12), "leg_lower_l": (0, 0, -16),
+        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -12),
+    },
+    "zm_baltazar": {
+        # Broad cyber-demon brawler combat guard stance
+        "spine_1": (0, 0, 6), "spine_2": (0, 0, 8), "head_0": (0, 0, -8),
+        "arm_upper_l": (50, 32, 0), "arm_lower_l": (-12, 56, 0),
+        "arm_upper_r": (50, 32, 0), "arm_lower_r": (-12, 56, 0),
+        "leg_upper_l": (0, 0, 10), "leg_lower_l": (0, 0, -14),
+        "leg_upper_r": (0, 0, -8), "leg_lower_r": (0, 0, -10),
+    },
+}
+
+
+def apply_zombie_combat_pose(name_stem: str, mode: str, bones: list, sm: dict, p: np.ndarray, n: np.ndarray):
+    """Apply smooth Linear Blend Skinning (LBS) to take CS2 zombies out of T-pose into real combat stances!"""
+    pose = ZOMBIE_POSES.get(name_stem)
+    if not pose or not bones:
+        return p, n
+    sk_idx_raw = sm.get("skinIndices", [])
+    sk_wt_raw = sm.get("skinWeights", [])
+    if len(sk_idx_raw) != len(p) * 4 or len(sk_wt_raw) != len(p) * 4:
+        return p, n
+
+    front_sign = -1.0 if mode == "zombie_flip" else 1.0  # -X is front for zombie_flip, +X for zombie
+
+    # 1. Compute bind-pose world matrices M_bind[i]
+    nb = len(bones)
+    bind_local = [np.eye(4, dtype=np.float64) for _ in range(nb)]
+    bind_world = [np.eye(4, dtype=np.float64) for _ in range(nb)]
+    for i, b in enumerate(bones):
+        m = np.eye(4, dtype=np.float64)
+        m[:3, :3] = _quat_to_mat3(b["quat"])
+        m[:3, 3] = b["pos"]
+        bind_local[i] = m
+        par = b.get("parent", -1)
+        bind_world[i] = bind_world[par] @ m if par >= 0 else m
+
+    # 2. Compute posed world matrices applying world-axis delta rotations around each bone's joint pivot!
+    posed_world = [np.eye(4, dtype=np.float64) for _ in range(nb)]
+    for i, b in enumerate(bones):
+        par = b.get("parent", -1)
+        base_m = posed_world[par] @ bind_local[i] if par >= 0 else bind_local[i].copy()
+        bname = b.get("name", "")
+        if bname in pose:
+            down_deg, fwd_deg, pitch_deg = pose[bname]
+            is_right = bname.endswith("_r")
+            rx = -down_deg if is_right else down_deg
+            ry = (-fwd_deg if is_right else fwd_deg) * front_sign
+            rz = (pitch_deg if bname.startswith("leg_") else -pitch_deg) * front_sign
+            R_world = _rot_xyz_world(rx, ry, rz)
+            # Rotate around joint pivot in world space: T(piv) * R_world * T(-piv) * base_m
+            piv = base_m[:3, 3].copy()
+            base_m[:3, :3] = R_world @ base_m[:3, :3]
+            base_m[:3, 3] = piv
+        posed_world[i] = base_m
+
+    # 3. Skinning matrices: S[i] = posed_world[i] @ inv(bind_world[i])
+    skin_mats = np.empty((nb, 4, 4), dtype=np.float64)
+    for i in range(nb):
+        skin_mats[i] = posed_world[i] @ np.linalg.inv(bind_world[i])
+
+    # 4. Vectorized 4-bone Linear Blend Skinning on positions & normals
+    si = np.asarray(sk_idx_raw, dtype=np.int32).reshape(-1, 4)
+    sw = np.asarray(sk_wt_raw, dtype=np.float64).reshape(-1, 4)
+    sw_sum = sw.sum(axis=1, keepdims=True)
+    sw = np.where(sw_sum > 1e-6, sw / np.where(sw_sum > 1e-6, sw_sum, 1.0), np.array([[1, 0, 0, 0]]))
+
+    p_out = np.zeros_like(p, dtype=np.float64)
+    n_out = np.zeros_like(n, dtype=np.float64)
+    p64 = p.astype(np.float64)
+    n64 = n.astype(np.float64)
+    for k in range(4):
+        idx_k = np.clip(si[:, k], 0, nb - 1)
+        w_k = sw[:, k:k + 1]
+        M_k = skin_mats[idx_k]  # (N, 4, 4)
+        p_out += w_k * (np.einsum("nij,nj->ni", M_k[:, :3, :3], p64) + M_k[:, :3, 3])
+        n_out += w_k * np.einsum("nij,nj->ni", M_k[:, :3, :3], n64)
+
+    nl = np.linalg.norm(n_out, axis=1, keepdims=True)
+    n_out /= np.where(nl < 1e-6, 1.0, nl)
+    return p_out.astype(np.float32), n_out.astype(np.float32)
+
+
 def transform_coords(arr: np.ndarray, mode: str) -> np.ndarray:
     """Proper right-handed (det=+1) coordinate basis transforms."""
     out = np.empty_like(arr)
@@ -472,6 +616,9 @@ def convert_json_to_glb(src_json: Path, out_glb: Path, target_size: float, max_t
             idx = filter_balrog9_right_gauntlet(bones, sm, p, idx)
             if idx.size < 3:
                 continue
+
+        if is_zombie:
+            p, n = apply_zombie_combat_pose(name_stem, mode, bones, sm, p, n)
 
         uniq, inv = np.unique(idx, return_inverse=True)
         p_c = transform_coords(p[uniq], mode)

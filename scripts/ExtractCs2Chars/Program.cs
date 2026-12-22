@@ -26,7 +26,7 @@ foreach (var (name, vmdl) in targets)
         ProgressReporter = new Progress<string>(_ => { }),
         ExportMaterials = true,
         AdaptTextures = true,
-        ExportAnimations = false,
+        ExportAnimations = true,
         ExportExtras = false,
     };
     var outPath = Path.Combine(outDir, $"{name}.glb");

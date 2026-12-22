@@ -411,13 +411,13 @@ main, .footer { position: relative; z-index: 2; }
   color: var(--muted);
 }
 
-/* Floating Rocket-Firing Bazooka Glide Stage (Hero -> Card #1 in #arsenal!) */
+/* Full-Viewport Unbounded Hero Background Bazooka (behind <main> text in Hero, glides cleanly into Card #1!) */
 #bazooka-glide-wrap {
   position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 5;
-  will-change: transform;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
   overflow: visible;
   pointer-events: none;
 }

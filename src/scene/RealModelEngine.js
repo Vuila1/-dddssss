@@ -297,7 +297,7 @@ export class HeroBazookaRocketGlide {
     this.muzzleLight = new THREE.PointLight(0xff8c2b, 0, 7.0);
     this.pivot.add(this.muzzleLight);
 
-    // Volumetric soft additive muzzle halo sprite
+    // Volumetric soft additive muzzle halo sprite centered on exact bazooka_bore tip!
     const glowMat = new THREE.SpriteMaterial({
       map: getSoftGlowTexture(),
       color: 0xffb347,
@@ -307,13 +307,17 @@ export class HeroBazookaRocketGlide {
       depthWrite: false,
     });
     this.muzzleSprite = new THREE.Sprite(glowMat);
-    this.muzzleSprite.position.set(-1.38, 0.08, 0.0);
-    this.muzzleSprite.scale.set(0.9, 0.9, 1);
+    this.muzzleSprite.position.set(-1.30, 0.204, 0.091);
+    this.muzzleSprite.scale.set(0.72, 0.72, 1);
     this.pivot.add(this.muzzleSprite);
 
-    this.camera = new THREE.PerspectiveCamera(35, 1.3, 0.05, 80);
-    this.camera.position.set(0, 0.28, 4.4);
+    this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / Math.max(1, window.innerHeight), 0.05, 80);
+    this.camera.position.set(0, 0.15, 6.4);
     this.camera.lookAt(0, 0, 0);
+
+    // Keep canvas FULL-VIEWPORT 100vw x 100vh UNBOUNDED (never clips Bazooka or rocket inside a rectangle!)
+    this._resizeFull();
+    window.addEventListener('resize', () => this._resizeFull());
 
     window.addEventListener('pointermove', (e) => {
       this.mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -323,6 +327,14 @@ export class HeroBazookaRocketGlide {
     this.clock = new THREE.Clock();
     this._loadBazooka();
     this._animate();
+  }
+
+  _resizeFull() {
+    const vw = Math.max(1, window.innerWidth);
+    const vh = Math.max(1, window.innerHeight);
+    this.camera.aspect = vw / vh;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(vw, vh, false);
   }
 
   async _loadBazooka() {
@@ -343,71 +355,88 @@ export class HeroBazookaRocketGlide {
   }
 
   _spawnRocket() {
+    // Slow-motion cinematic emerging rocket starting INSIDE exact bazooka barrel bore!
     const rocket = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.068, 0.068, 0.46, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xe5b84e, metalness: 0.92, roughness: 0.2, clearcoat: 0.4 })
-    );
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe5b84e,
+      metalness: 0.92,
+      roughness: 0.2,
+      clearcoat: 0.4,
+      transparent: true,
+      opacity: 1,
+    });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.44, 16), bodyMat);
     body.rotation.z = Math.PI / 2;
     rocket.add(body);
 
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.074, 0.22, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xef233c, metalness: 0.45, roughness: 0.25, clearcoat: 0.4 })
-    );
+    const coneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xef233c,
+      metalness: 0.45,
+      roughness: 0.25,
+      clearcoat: 0.4,
+      transparent: true,
+      opacity: 1,
+    });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.20, 16), coneMat);
     cone.rotation.z = Math.PI / 2;
-    cone.position.x = -0.32;
+    cone.position.x = -0.30;
     rocket.add(cone);
 
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.072, 0.42, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.96 })
-    );
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.92 });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.064, 0.34, 12), flameMat);
     flame.rotation.z = -Math.PI / 2;
-    flame.position.x = 0.38;
+    flame.position.x = 0.34;
     rocket.add(flame);
 
-    // Volumetric glowing thruster aura sprite attached behind rocket tail
-    const aura = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: getSoftGlowTexture(),
-        color: 0xff8c2b,
-        transparent: true,
-        opacity: 0.92,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    aura.position.x = 0.36;
-    aura.scale.set(0.68, 0.68, 1);
+    const auraMat = new THREE.SpriteMaterial({
+      map: getSoftGlowTexture(),
+      color: 0xff8c2b,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const aura = new THREE.Sprite(auraMat);
+    aura.position.x = 0.32;
+    aura.scale.set(0.58, 0.58, 1);
     rocket.add(aura);
 
-    rocket.position.set(-1.32, 0.08, 0.0);
+    // Exact bazooka_bore centerline in Hero normalized coords: Y = +0.204, Z = +0.091, tucked inside barrel (-0.94)
+    rocket.position.set(-0.94, 0.204, 0.091);
     this.pivot.add(rocket);
-    this.activeRockets.push({ mesh: rocket, flame, aura, life: 0, maxLife: 1.35, speed: 3.1 });
+    this.activeRockets.push({
+      mesh: rocket,
+      flame,
+      aura,
+      mats: [bodyMat, coneMat, flameMat, auraMat],
+      life: 0,
+      maxLife: 2.35,
+      startX: -0.94,
+      endX: -1.86, // Emerges slowly out of muzzle & lingers cleanly inside Hero frame (never zips away!)
+    });
 
-    // Expanding 3D Muzzle Shockwave Ring!
-    const ringGeo = new THREE.RingGeometry(0.08, 0.14, 32);
+    // Expanding 3D Muzzle Shockwave Ring centered on bore tip
+    const ringGeo = new THREE.RingGeometry(0.07, 0.12, 32);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xffc069,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.y = Math.PI / 2;
-    ring.position.set(-1.36, 0.08, 0.0);
+    ring.position.set(-1.30, 0.204, 0.091);
     this.pivot.add(ring);
-    this.shockwaves.push({ mesh: ring, age: 0, maxAge: 0.36 });
+    this.shockwaves.push({ mesh: ring, age: 0, maxAge: 0.55 });
 
-    // Kick recoil backward (+X) + muzzle flash light + volumetric sprite burst
-    this.recoil = 0.24;
-    this.muzzleLight.position.set(-1.48, 0.08, 0.0);
-    this.muzzleLight.intensity = 9.0;
-    this.muzzleSprite.material.opacity = 1.0;
-    this.muzzleSprite.scale.set(1.05, 1.05, 1);
+    // Gentle recoil + muzzle flash centered on barrel bore
+    this.recoil = 0.16;
+    this.muzzleLight.position.set(-1.38, 0.204, 0.091);
+    this.muzzleLight.intensity = 7.5;
+    this.muzzleSprite.material.opacity = 0.92;
+    this.muzzleSprite.scale.set(0.82, 0.82, 1);
   }
 
   _spawnSmokePuff(pos) {
@@ -416,18 +445,18 @@ export class HeroBazookaRocketGlide {
         map: getSmokeTexture(),
         color: 0xdbeafe,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.48,
         depthWrite: false,
       })
     );
     puff.position.copy(pos);
-    puff.position.x += 0.28;
-    puff.position.y += (Math.random() - 0.5) * 0.06;
-    puff.position.z += (Math.random() - 0.5) * 0.06;
-    const baseS = 0.16 + Math.random() * 0.08;
+    puff.position.x += 0.26;
+    puff.position.y += (Math.random() - 0.5) * 0.04;
+    puff.position.z += (Math.random() - 0.5) * 0.04;
+    const baseS = 0.14 + Math.random() * 0.07;
     puff.scale.set(baseS, baseS, 1);
     this.pivot.add(puff);
-    this.smokeParticles.push({ mesh: puff, baseS, age: 0, maxAge: 0.62 });
+    this.smokeParticles.push({ mesh: puff, baseS, age: 0, maxAge: 0.75 });
   }
 
   _updateProjectiles(dt) {
@@ -435,15 +464,15 @@ export class HeroBazookaRocketGlide {
       this.rocketTimer -= dt;
       if (this.rocketTimer <= 0) {
         this._spawnRocket();
-        this.rocketTimer = 2.55;
+        this.rocketTimer = 2.75;
       }
     }
 
-    this.recoil = Math.max(0, this.recoil - dt * 1.15);
-    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 34.0);
-    this.muzzleSprite.material.opacity = Math.max(0, this.muzzleSprite.material.opacity - dt * 6.5);
+    this.recoil = Math.max(0, this.recoil - dt * 0.95);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 24.0);
+    this.muzzleSprite.material.opacity = Math.max(0, this.muzzleSprite.material.opacity - dt * 4.5);
     if (this.gunGroup) {
-      this.gunGroup.position.x = this.recoil * 0.82;
+      this.gunGroup.position.x = this.recoil * 0.75;
     }
 
     // Expanding muzzle shockwaves
@@ -451,9 +480,9 @@ export class HeroBazookaRocketGlide {
       const sw = this.shockwaves[i];
       sw.age += dt;
       const k = sw.age / sw.maxAge;
-      sw.mesh.scale.setScalar(1.0 + k * 4.2);
-      sw.mesh.position.x -= dt * 0.65;
-      sw.mesh.material.opacity = Math.max(0, (1 - k) * 0.78);
+      sw.mesh.scale.setScalar(1.0 + k * 3.2);
+      sw.mesh.position.x -= dt * 0.35;
+      sw.mesh.material.opacity = Math.max(0, (1 - k) * 0.72);
       if (sw.age >= sw.maxAge || this.dockProgress > 0.8) {
         this.pivot.remove(sw.mesh);
         sw.mesh.geometry.dispose();
@@ -462,14 +491,25 @@ export class HeroBazookaRocketGlide {
       }
     }
 
-    // Rockets
+    // Slow-motion emerging rockets (smooth ease-out protrusion from muzzle, fades cleanly in-frame!)
     for (let i = this.activeRockets.length - 1; i >= 0; i--) {
       const r = this.activeRockets[i];
       r.life += dt;
-      r.mesh.position.x -= r.speed * dt;
-      r.flame.scale.set(1, 0.85 + Math.random() * 0.5, 1);
-      r.aura.scale.setScalar(0.48 + Math.random() * 0.22);
-      if (Math.random() < 0.72 && this.dockProgress < 0.75) {
+      const u = Math.min(1, r.life / r.maxLife);
+      // Cubic ease-out: rocket emerges slowly out of the bore and lingers visibly in front of muzzle!
+      const ease = 1 - Math.pow(1 - u, 2.6);
+      r.mesh.position.x = r.startX + (r.endX - r.startX) * ease;
+      r.flame.scale.set(1, 0.8 + Math.random() * 0.4, 1);
+      r.aura.scale.setScalar(0.46 + Math.random() * 0.16);
+
+      // Gentle fade-out only during the final 22% of its slow-mo emergence
+      const fade = u > 0.78 ? Math.max(0, (1 - u) / 0.22) : 1.0;
+      r.mats[0].opacity = fade;
+      r.mats[1].opacity = fade;
+      r.mats[2].opacity = fade * 0.92;
+      r.mats[3].opacity = fade * 0.85;
+
+      if (u > 0.12 && u < 0.82 && Math.random() < 0.45 && this.dockProgress < 0.75) {
         this._spawnSmokePuff(r.mesh.position);
       }
       if (r.life >= r.maxLife || this.dockProgress > 0.82) {
@@ -511,49 +551,52 @@ export class HeroBazookaRocketGlide {
     const t = Math.max(0, Math.min(1, rawT));
     this.dockProgress = t;
 
-    const s = t * t * (3 - 2 * t);
+    // Layer switch:
+    // - In Hero & mid-glide: z-index: 1 (BEHIND <main> text layer, completely open & unbounded across full viewport!)
+    // - Once docked inside Card #1: z-index: 4 (sits cleanly inside #bazookaCardViewport above card glass!)
+    this.stageWrap.style.zIndex = t > 0.78 ? '4' : '1';
 
-    const heroLeft = Math.max(0, hr.left - 80);
-    const heroTop = hr.top - 24;
-    const heroW = Math.min(vw - heroLeft, hr.width + 110);
-    const heroH = hr.height + 48;
-
-    const arcX = Math.sin(s * Math.PI) * -42;
-
-    const left = heroLeft + (cr.left - heroLeft) * s + arcX;
-    const top = heroTop + (cr.top - heroTop) * s;
-    const width = heroW + (cr.width - heroW) * s;
-    const height = heroH + (cr.height - heroH) * s;
-
-    const outOfView = top + height < -30 || top > vh + 30;
+    // Hide canvas cleanly once the Bazooka card has scrolled well above the viewport
+    const cardOffTop = cr.bottom < -40;
+    const heroOffBottom = hr.top > vh + 80;
+    const outOfView = cardOffTop || heroOffBottom;
     this.stageWrap.style.visibility = outOfView ? 'hidden' : 'visible';
     if (outOfView) return false;
 
-    this.stageWrap.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
-    this.stageWrap.style.width = `${Math.max(1, width).toFixed(1)}px`;
-    this.stageWrap.style.height = `${Math.max(1, height).toFixed(1)}px`;
+    const s = t * t * (3 - 2 * t);
 
-    const rw = Math.round(width);
-    const rh = Math.round(height);
-    if (Math.abs(rw - this._lastW) > 2 || Math.abs(rh - this._lastH) > 2) {
-      this._lastW = rw;
-      this._lastH = rh;
-      this.camera.aspect = Math.max(0.2, rw / Math.max(1, rh));
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(rw, rh, false);
-    }
+    // Exact world-plane frustum dimensions at z = 0 (camera sits at z = 6.4)
+    const camZ = this.camera.position.z;
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const worldH = 2 * Math.tan(vFov / 2) * camZ;
+    const worldW = worldH * (vw / Math.max(1, vh));
 
-    if (this.finalSize) {
-      const aspect = this.camera.aspect || 1.3;
-      const vFov = THREE.MathUtils.degToRad(this.camera.fov);
-      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-      const distH = (this.finalSize.y * 0.5) / Math.tan(vFov / 2);
-      const distW = (Math.max(this.finalSize.x, this.finalSize.z) * 0.5) / Math.tan(hFov / 2);
-      const pad = 1.24 + s * 0.22;
-      const dist = Math.max(distH, distW, this.radius * 1.35) * pad;
-      this.camera.position.set(0, 0.22, dist);
-      this.camera.lookAt(0, 0, 0);
-    }
+    // Start (Hero background): large sweeping open presence on right-center behind text!
+    const heroScreenX = vw > 1080 ? vw * 0.68 : vw * 0.5;
+    const heroScreenY = vw > 1080 ? Math.min(vh * 0.47, hr.top + hr.height * 0.52) : hr.top + hr.height * 0.5;
+    const heroTargetWpx = vw > 1080 ? Math.min(vw * 0.56, 820) : Math.min(vw * 0.88, 520);
+
+    // End (Docked inside #bazookaCardViewport): exact center & fitted width of Card #1!
+    const cardScreenX = cr.left + cr.width * 0.5;
+    const cardScreenY = cr.top + cr.height * 0.5;
+    const cardTargetWpx = cr.width * 0.80;
+
+    // Smooth curved flight path across the full viewport (zero box cropping!)
+    const arcX = Math.sin(s * Math.PI) * -55;
+    const screenX = heroScreenX + (cardScreenX - heroScreenX) * s + arcX;
+    const screenY = heroScreenY + (cardScreenY - heroScreenY) * s;
+    const targetWpx = heroTargetWpx + (cardTargetWpx - heroTargetWpx) * s;
+
+    const worldX = (screenX / vw - 0.5) * worldW;
+    const worldY = (0.5 - screenY / vh) * worldH;
+
+    const baseWidth = this.finalSize ? Math.max(this.finalSize.x, 1.0) : 2.55;
+    const desiredWorldW = (targetWpx / vw) * worldW;
+    const pivotScale = desiredWorldW / baseWidth;
+
+    this.pivot.position.x = worldX;
+    this._baseWorldY = worldY;
+    this.pivot.scale.setScalar(pivotScale);
 
     return true;
   }
@@ -568,17 +611,17 @@ export class HeroBazookaRocketGlide {
     this._updateProjectiles(dt);
 
     // Sweeping specular glint across the steel tube + subtle audio-reactive green rim pulse
-    this.glintLight.position.set(Math.sin(elapsed * 0.85) * 2.6, 1.35, 2.2);
+    this.glintLight.position.set(this.pivot.position.x + Math.sin(elapsed * 0.85) * 2.4, (this._baseWorldY || 0) + 1.4, 2.6);
     this.lights.rim.intensity = 1.85 + audioReactive.bass * 1.25;
 
     const s = this.dockProgress;
-    const heroYaw = -0.32 + Math.sin(elapsed * 0.55) * 0.14 + this.mouseX * 0.14;
+    const heroYaw = -0.26 + Math.sin(elapsed * 0.55) * 0.14 + this.mouseX * 0.14;
     const heroPitch = 0.08 + Math.cos(elapsed * 0.7) * 0.04 + this.mouseY * 0.08;
     const cardYaw = -0.22 + Math.sin(elapsed * 0.65) * 0.24;
 
     this.pivot.rotation.y = heroYaw + (cardYaw - heroYaw) * s;
     this.pivot.rotation.x = heroPitch * (1 - s);
-    this.pivot.position.y = Math.sin(elapsed * 1.7) * (0.07 * (1 - s) + 0.03 * s);
+    this.pivot.position.y = (this._baseWorldY || 0) + Math.sin(elapsed * 1.7) * (0.09 * (1 - s) + 0.03 * s);
 
     this.renderer.render(this.scene, this.camera);
   }
