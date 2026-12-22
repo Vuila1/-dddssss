@@ -4206,7 +4206,7 @@ void main() {
     <div class="card-body">
       <div class="card-head-row">
         <span class="item-tag acc-${s.accent}">${s.tag}</span>
-        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${s.name}">↻ Soi 360°</button>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${s.name}">↻ 360°</button>
       </div>
       <h3>${s.name}</h3>
       <p>${s.desc}</p>
@@ -4219,7 +4219,7 @@ void main() {
     <div class="card-body">
       <div class="card-head-row">
         <span class="item-tag acc-${s.accent}">${s.role}</span>
-        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${s.name}">↻ Soi 360°</button>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${s.name}">↻ 360°</button>
       </div>
       <h3>${s.name}</h3>
       <p>${s.desc}</p>

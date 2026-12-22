@@ -202,7 +202,7 @@ weaponGrid.innerHTML = WEAPONS.map(
     <div class="card-body">
       <div class="card-head-row">
         <span class="item-tag acc-${w.accent}">${w.tag}</span>
-        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ 360°</button>
       </div>
       <h3>${w.name}</h3>
       <p>${w.desc}</p>
@@ -320,7 +320,7 @@ zombieGrid.innerHTML = ZOMBIES.map(
     <div class="card-body">
       <div class="card-head-row">
         <span class="item-tag acc-${z.accent}">${z.role}</span>
-        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${z.name}">↻ Soi 360°</button>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${z.name}">↻ 360°</button>
       </div>
       <h3>${z.name}</h3>
       <p>${z.desc}</p>

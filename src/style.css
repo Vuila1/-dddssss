@@ -246,11 +246,12 @@ main, .footer { position: relative; z-index: 2; }
 .topbar {
   position: fixed;
   top: 0; left: 0; right: 0;
+  height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 32px;
+  padding: 0 32px;
   background: rgba(5, 9, 16, 0.82);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
@@ -303,8 +304,11 @@ main, .footer { position: relative; z-index: 2; }
 .bgm-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 6px 11px;
+  width: 112px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 999px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
@@ -316,6 +320,11 @@ main, .footer { position: relative; z-index: 2; }
   border: 1px solid rgba(148, 163, 184, 0.28);
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.bgm-label {
+  display: inline-block;
+  width: 62px;
+  text-align: left;
 }
 .bgm-pill:hover {
   border-color: var(--green);
