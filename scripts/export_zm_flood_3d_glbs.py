@@ -358,26 +358,25 @@ def main():
 
     write_map_glb(OUT_DIR / "zm_flood_cs16.glb", "zm_flood_cs16", by_mat, build_cs16_mat, sampler_nearest=False)
 
-    # 2. NCT CS2 HD (100% real pak01_dir.vpk PBR textures matching zm_flood.vmap!)
-    # Exact mapping from zm_flood.vmap + faithful atmospheric warm mossy stone/brick/wood/Aztec shallow water
+    # 2. NCT CS2 HD (100% real pak01_dir.vpk PBR textures matching zm_flood.vmap & live CS2 noclip look!)
     def build_cs2_mat(tname: str, add_img):
         safe = tname.replace("!", "water_")
         if tname == "!cxwaterc":
-            # Real CS2 de_aztec/hr_aztec/hr_aztec_water_shallow (emerald-teal reflective translucent canal water!)
+            # Match real in-game CS2 zm_flood shallow mossy translucent water (zero white mirror glare!)
             nrm_fp = CS2_TEX_DIR / "water_cxwaterc_normal.png"
             nrm_i = add_img("cs2_water_nrm", Image.open(nrm_fp) if nrm_fp.exists() else None, max_dim=512, quality=86)
             mat = {
                 "name": "cs2_water",
                 "pbrMetallicRoughness": {
-                    "baseColorFactor": [0.10, 0.34, 0.28, 0.72],
-                    "metallicFactor": 0.15,
-                    "roughnessFactor": 0.12,
+                    "baseColorFactor": [0.16, 0.26, 0.17, 0.50],
+                    "metallicFactor": 0.0,
+                    "roughnessFactor": 0.44,
                 },
                 "alphaMode": "BLEND",
                 "doubleSided": False,
             }
             if nrm_i is not None:
-                mat["normalTexture"] = {"index": nrm_i, "scale": 0.55}
+                mat["normalTexture"] = {"index": nrm_i, "scale": 0.40}
             return mat, 0.45
 
         col_fp = CS2_TEX_DIR / f"{safe}_color.png"
@@ -385,46 +384,44 @@ def main():
         col_img = Image.open(col_fp) if col_fp.exists() else None
         nrm_img = Image.open(nrm_fp) if (nrm_fp.exists() and nrm_fp.stat().st_size > 1000) else None
 
-        col_i = add_img(f"cs2_c_{safe}", col_img, max_dim=512, quality=84)
-        nrm_i = add_img(f"cs2_n_{safe}", nrm_img, max_dim=512, quality=84)
+        col_i = add_img(f"cs2_c_{safe}", col_img, max_dim=512, quality=85)
+        nrm_i = add_img(f"cs2_n_{safe}", nrm_img, max_dim=512, quality=85)
 
-        # Keep authentic zm_flood mood (grounded warm mossy weathered stone/brick rather than blinding white)
-        tint = [1.0, 1.0, 1.0, 1.0]
+        # Match live CS2 zm_flood sunlit weathered stone/cobble/wood values from real in-game noclip shot!
+        tint = [0.92, 0.90, 0.86, 1.0]
         uv_scale = 1.0
-        rough = 0.58
+        rough = 0.78
         if safe == "cxbrickjflr":
-            # Cobble stone walls: match zm_flood.vmap tiling & slightly weathered mossy-warm tone
-            tint = [0.76, 0.75, 0.68, 1.0]
-            uv_scale = 0.65
-            rough = 0.52
+            tint = [0.84, 0.82, 0.77, 1.0]
+            uv_scale = 0.70
+            rough = 0.76
         elif safe == "cxgroundh":
-            # Wet submerged cobblestone floor
-            tint = [0.62, 0.66, 0.60, 1.0]
-            uv_scale = 0.65
-            rough = 0.24
-        elif safe == "cxgroundi":
-            tint = [0.85, 0.82, 0.76, 1.0]
+            # Submerged mossy cobblestone floor visible cleanly through shallow water!
+            tint = [0.68, 0.70, 0.58, 1.0]
             uv_scale = 0.75
-            rough = 0.56
+            rough = 0.62
+        elif safe == "cxgroundi":
+            tint = [0.86, 0.84, 0.80, 1.0]
+            uv_scale = 0.78
+            rough = 0.72
         elif safe == "miwoodfloor01":
-            # Real CS2 cbble_wood_floor_4 (hr_wood_planks_002)
-            tint = [0.92, 0.86, 0.78, 1.0]
+            # Warm dark weathered timber planks matching real CS2 wooden hold structure!
+            tint = [0.78, 0.70, 0.60, 1.0]
             uv_scale = 0.85
-            rough = 0.54
+            rough = 0.68
 
-        pbr = {"metallicFactor": 0.04, "roughnessFactor": rough, "baseColorFactor": tint}
+        pbr = {"metallicFactor": 0.02, "roughnessFactor": rough, "baseColorFactor": tint}
         if col_i is not None:
             pbr["baseColorTexture"] = {"index": col_i}
         mat = {
             "name": f"cs2_{safe}",
             "pbrMetallicRoughness": pbr,
-            # SINGLE-SIDED (FrontSide) for automatic 360° cutaway of camera-facing exterior walls!
             "doubleSided": False,
         }
         if nrm_i is not None:
-            mat["normalTexture"] = {"index": nrm_i, "scale": 1.05}
+            mat["normalTexture"] = {"index": nrm_i, "scale": 0.95}
         if tname == "sidelight":
-            mat["emissiveFactor"] = [1.0, 0.85, 0.48]
+            mat["emissiveFactor"] = [0.95, 1.0, 0.75]
         return mat, uv_scale
 
     write_map_glb(OUT_DIR / "zm_flood_cs2.glb", "zm_flood_cs2", by_mat, build_cs2_mat, sampler_nearest=False)

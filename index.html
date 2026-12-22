@@ -316,27 +316,15 @@
     </div>
   </footer>
 
-  <!-- SECTION CUỐI CÙNG DƯỚI FOOTER: SOI MAP 3D 360° ĐỒNG BỘ CS 1.6 vs NCT CS2 (TỰ ẨN TƯỜNG CHẮN CAM!) -->
-  <section class="map3d-section" id="map3d">
-    <div class="map3d-header">
-      <div>
-        <span class="eyebrow">SOI BẢN ĐỒ 3D THỰC TẾ • ĐỒNG BỘ 360°</span>
-        <h2>zm_flood — CS 1.6 Gốc &amp; NCT CS2 HD</h2>
-        <p>Kéo xoay 360° trực tiếp quanh trục tâm bản đồ — bức tường chắn trước hướng camera sẽ tự động ẩn đi để lộ toàn bộ lòng map, đồng bộ 1:1 giữa <strong>CS 1.6 cũ</strong> (trái) và <strong>NCT CS2 mới</strong> (phải).</p>
-      </div>
-      <div class="map3d-actions">
-        <button type="button" class="model-tab active" id="map3dAutoRot">⏸ Tạm dừng xoay</button>
-        <button type="button" class="model-tab" id="map3dReset">↺ Reset góc nhìn</button>
-      </div>
-    </div>
-
+  <!-- SECTION CUỐI CÙNG DƯỚI FOOTER: SOI MAP 3D TOÀN MÀN HÌNH 100VW x 100VH KHÔNG BO VIỀN -->
+  <section class="map3d-section" id="map3d" aria-label="So sánh bản đồ 3D zm_flood CS 1.6 và NCT CS2">
     <div class="map3d-stage" id="map3dStage" style="--map-split: 50%;">
-      <span class="compare-label lbl-left">CS 1.6 GỐC • ZM_FLOOD 3D</span>
-      <span class="compare-label lbl-right">NCT CS2 HD • SOURCE 2 3D</span>
+      <span class="compare-label lbl-left">CS 1.6 GỐC • ZM_FLOOD</span>
+      <span class="compare-label lbl-right">NCT CS2 HD • ZM_FLOOD</span>
 
-      <div class="stage-loader" id="map3dLoader">Đang tải 2 mô hình bản đồ 3D thực tế...</div>
+      <div class="stage-loader" id="map3dLoader">Đang tải bản đồ 3D zm_flood...</div>
 
-      <!-- Synchronized center split bar (drag handle left/right to slice between 1.6 & CS2!) -->
+      <!-- Synchronized center split bar -->
       <div class="map3d-divider" id="map3dDivider" title="Kéo sang trái / phải để so sánh CS 1.6 & CS2">
         <div class="compare-line"></div>
         <div class="compare-handle map3d-handle" id="map3dHandle">
@@ -345,29 +333,11 @@
         </div>
       </div>
 
-      <span class="map3d-hint">↻ Kéo trên bản đồ để xoay 360° • Cuộn để Zoom • Kéo thanh xanh ở giữa để cắt đôi 1.6 / CS2</span>
-    </div>
-
-    <div class="map3d-notes">
-      <div class="evo-point">
-        <span class="evo-num">01</span>
-        <div>
-          <strong>Đồ Họa &amp; Vật Liệu Nâng Cấp Chuẩn CS2</strong>
-          <p>Toàn bộ tường đá, gỗ, mặt nước và ánh sáng được nâng cấp lên chất liệu Source 2 nhưng giữ nguyên cảm giác không gian quen thuộc.</p>
-        </div>
-      </div>
-      <div class="evo-point">
-        <span class="evo-num">02</span>
-        <div>
-          <strong>Giữ Trọn Lối Chơi NTC 1.6 Xưa</strong>
-          <p>Từng góc thủ chốt, hành lang ngập nước và hầm chui huyền thoại của bản 1.6 đều được bảo toàn gần như nguyên vẹn.</p>
-        </div>
-      </div>
-      <div class="evo-point">
-        <span class="evo-num">03</span>
-        <div>
-          <strong>Tùy Chỉnh Đồng Bộ Toàn Server</strong>
-          <p>Không chỉ bản đồ mà cả vũ khí, Zombie, hiệu ứng và âm thanh đều được làm lại đồng bộ dành riêng cho CS2.</p>
+      <div class="map3d-dock">
+        <span class="map3d-dock-text">↻ Kéo xoay 360° • Cuộn Zoom • Kéo vạch giữa cắt đôi CS 1.6 / CS2</span>
+        <div class="map3d-dock-btns">
+          <button type="button" class="model-tab active" id="map3dAutoRot">⏸ Dừng xoay</button>
+          <button type="button" class="model-tab" id="map3dReset">↺ Reset góc</button>
         </div>
       </div>
     </div>
