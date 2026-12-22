@@ -26,6 +26,35 @@ export function loadCachedGLB(url) {
   return modelPromiseCache.get(url).then((src) => src.clone(true));
 }
 
+function createStudioEnv(renderer) {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x161f2e);
+
+    const addPanel = (color, w, h, pos, rot) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+      );
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.rotation.set(rot[0], rot[1], rot[2]);
+      envScene.add(m);
+    };
+    addPanel(new THREE.Color(3.4, 3.2, 2.8), 26, 12, [0, 14, 2], [Math.PI * 0.5, 0, 0]);
+    addPanel(new THREE.Color(2.6, 2.5, 2.3), 18, 12, [15, 7, 10], [0, -Math.PI * 0.35, 0]);
+    addPanel(new THREE.Color(1.3, 2.1, 3.0), 18, 12, [-15, 6, -9], [0, Math.PI * 0.65, 0]);
+    addPanel(new THREE.Color(1.6, 1.6, 1.6), 14, 8, [4, 4, 16], [0, Math.PI, 0]);
+
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return envRT.texture;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Normalize & center any loaded CS2 .glb so it fits cleanly inside a target bounding box.
  */
@@ -45,23 +74,20 @@ function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
   wrapper.add(root);
   wrapper.scale.setScalar(scale);
 
-  // Enhance material response for dark studio lighting without blowing out textures
   root.traverse((obj) => {
     if (obj.isMesh && obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
-        if ('envMapIntensity' in m) m.envMapIntensity = 1.15;
+        if ('envMapIntensity' in m) m.envMapIntensity = kind === 'weapon' ? 1.25 : 0.75;
         if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
         if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-        // Ensure subtle PBR legibility on dark CS2 materials
-        if (kind === 'weapon' && typeof m.metalness === 'number') {
-          m.roughness = Math.min(Math.max(m.roughness ?? 0.42, 0.22), 0.72);
+        if (kind === 'weapon' && typeof m.roughness === 'number') {
+          m.roughness = Math.min(Math.max(m.roughness, 0.16), 0.78);
         }
       }
     }
   });
 
-  // Compute post-scale tight bounding sphere radius for exact camera auto-fit
   wrapper.updateMatrixWorld(true);
   const finalBox = new THREE.Box3().setFromObject(wrapper);
   const finalSize = new THREE.Vector3();
@@ -73,19 +99,19 @@ function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
 }
 
 function addStudioLights(scene, accentHex = 0x4ade80) {
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.35);
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x111827, 1.3);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xfff7ed, 2.35);
-  key.position.set(4.5, 5.5, 5.5);
+  const key = new THREE.DirectionalLight(0xfff7ed, 2.25);
+  key.position.set(4.5, 5.5, 6.0);
   scene.add(key);
 
-  const rim = new THREE.DirectionalLight(accentHex, 1.65);
+  const rim = new THREE.DirectionalLight(accentHex, 1.5);
   rim.position.set(-5.0, 2.5, -4.0);
   scene.add(rim);
 
-  const fill = new THREE.DirectionalLight(0x93c5fd, 0.95);
-  fill.position.set(-3.5, -1.5, 4.0);
+  const fill = new THREE.DirectionalLight(0x93c5fd, 0.9);
+  fill.position.set(-3.5, -1.0, 4.5);
   scene.add(fill);
 }
 
@@ -94,7 +120,7 @@ function addStudioLights(scene, accentHex = 0x4ade80) {
  * Always fits the loaded GLB cleanly INSIDE its container frame — zero overflow!
  */
 export class BoundedModelViewer {
-  constructor(container, { autoRotate = true, allowZoom = true, accent = 0x4ade80, pad = 1.38 } = {}) {
+  constructor(container, { autoRotate = true, allowZoom = true, accent = 0x4ade80, pad = 1.4 } = {}) {
     this.container = container;
     this.pad = pad;
     this.accent = accent;
@@ -103,18 +129,20 @@ export class BoundedModelViewer {
     this.loadSeq = 0;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.className = 'bounded-webgl-canvas';
     this.container.prepend(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    const envTex = createStudioEnv(this.renderer);
+    if (envTex) this.scene.environment = envTex;
     addStudioLights(this.scene, accent);
 
-    // Subtle glowing pedestal ring right under the model
-    const ringGeo = new THREE.RingGeometry(1.15, 1.21, 64);
+    const ringGeo = new THREE.RingGeometry(1.12, 1.18, 64);
     const ringMat = new THREE.MeshBasicMaterial({
       color: accent,
       transparent: true,
@@ -126,7 +154,7 @@ export class BoundedModelViewer {
     this.pedestalRing.position.y = -1.15;
     this.scene.add(this.pedestalRing);
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.05, 80);
+    this.camera = new THREE.PerspectiveCamera(35, 1, 0.05, 80);
     this.camera.position.set(0, 0.4, 5.2);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -135,7 +163,7 @@ export class BoundedModelViewer {
     this.controls.enablePan = false;
     this.controls.enableZoom = allowZoom;
     this.controls.autoRotate = autoRotate;
-    this.controls.autoRotateSpeed = 1.5;
+    this.controls.autoRotateSpeed = 1.35;
     this.controls.minDistance = 1.5;
     this.controls.maxDistance = 12;
 
@@ -163,7 +191,6 @@ export class BoundedModelViewer {
     const vFov = THREE.MathUtils.degToRad(this.camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
-    // Exact Box3 perspective distance so model NEVER clips horizontally or vertically!
     const distH = (finalSize.y * 0.5) / Math.tan(vFov / 2);
     const distW = (Math.max(finalSize.x, finalSize.z) * 0.5) / Math.tan(hFov / 2);
     const distS = radius / Math.sin(Math.min(vFov, hFov) / 2);
@@ -173,8 +200,8 @@ export class BoundedModelViewer {
     this.controls.maxDistance = dist * 2.1;
 
     if (resetAngle) {
-      const elev = kind === 'zombie' ? 0.14 : 0.22;
-      const azim = kind === 'zombie' ? 0.22 : -0.45;
+      const elev = kind === 'zombie' ? 0.10 : 0.18;
+      const azim = kind === 'zombie' ? 0.22 : -0.38;
       this.camera.position.set(
         Math.sin(azim) * dist,
         Math.sin(elev) * dist,
@@ -184,7 +211,7 @@ export class BoundedModelViewer {
       this.controls.update();
     }
     this.pedestalRing.position.y = -(finalSize.y * 0.5) - 0.14;
-    const ringScale = Math.max(0.65, Math.min(1.4, Math.max(finalSize.x, finalSize.z) * 0.52));
+    const ringScale = Math.max(0.65, Math.min(1.4, Math.max(finalSize.x, finalSize.z) * 0.5));
     this.pedestalRing.scale.setScalar(ringScale);
   }
 
@@ -218,7 +245,7 @@ export class BoundedModelViewer {
     requestAnimationFrame(() => this._animate());
     const t = this.clock.getElapsedTime();
     if (this.currentGroup) {
-      this.currentGroup.position.y = Math.sin(t * 1.6) * 0.045;
+      this.currentGroup.position.y = Math.sin(t * 1.6) * 0.04;
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
@@ -226,8 +253,9 @@ export class BoundedModelViewer {
 }
 
 /**
- * Single Shared Scissor-Rendered WebGL Engine for ALL Weapon & Zombie Cards!
- * Uses ONLY 1 WebGL context to render 18+ real 3D .glb models smoothly with lazy IntersectionObserver loading.
+ * Single Shared Scissor-Rendered WebGL Engine for ALL 18 Weapon & Zombie Cards!
+ * Explicit transparent clearColor(0,0,0,0) prevents any black-frame compositor glitch.
+ * Weapons gently sway in 3/4 side profile; Zombies stand upright facing front; hovering spins 360°.
  */
 export class CardModelShelf {
   constructor() {
@@ -240,15 +268,18 @@ export class CardModelShelf {
       canvas: this.canvas,
       antialias: true,
       alpha: true,
+      premultipliedAlpha: true,
       powerPreference: 'high-performance',
     });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.22;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setScissorTest(true);
 
-    this.slots = new Map(); // element -> slot state
+    this.envTex = createStudioEnv(this.renderer);
+    this.slots = new Map();
     this.clock = new THREE.Clock();
 
     this._io = new IntersectionObserver(
@@ -262,7 +293,7 @@ export class CardModelShelf {
           }
         }
       },
-      { rootMargin: '220px 0px' }
+      { rootMargin: '360px 0px' }
     );
 
     window.addEventListener('resize', () => this._resize());
@@ -276,10 +307,11 @@ export class CardModelShelf {
 
   register(el, { url, kind = 'weapon', accent = 0x4ade80 }) {
     const scene = new THREE.Scene();
+    if (this.envTex) scene.environment = this.envTex;
     addStudioLights(scene, accent);
 
     const camera = new THREE.PerspectiveCamera(34, 1.6, 0.05, 50);
-    camera.position.set(0, 0.25, 4.4);
+    camera.position.set(0, 0.2, 4.4);
 
     const slot = {
       el,
@@ -292,19 +324,20 @@ export class CardModelShelf {
       loaded: false,
       loading: false,
       hovered: false,
-      spinY: kind === 'zombie' ? 0.2 : -0.45,
+      hoverSpin: 0,
       basePhase: Math.random() * Math.PI * 2,
     };
 
-    el.addEventListener('pointerenter', () => { slot.hovered = true; });
-    el.addEventListener('pointerleave', () => { slot.hovered = false; });
+    const card = el.closest('.item-card') || el;
+    card.addEventListener('pointerenter', () => { slot.hovered = true; });
+    card.addEventListener('pointerleave', () => { slot.hovered = false; });
 
     this.slots.set(el, slot);
     this._io.observe(el);
   }
 
   clearContainer(parentEl) {
-    for (const [el, slot] of this.slots.entries()) {
+    for (const [el] of this.slots.entries()) {
       if (parentEl.contains(el)) {
         this._io.unobserve(el);
         this.slots.delete(el);
@@ -341,6 +374,7 @@ export class CardModelShelf {
     const h = window.innerHeight;
 
     this.renderer.setScissorTest(false);
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear();
     this.renderer.setScissorTest(true);
 
@@ -357,20 +391,31 @@ export class CardModelShelf {
         slot.camera.updateProjectionMatrix();
       }
 
-      // Auto-fit camera cleanly inside this card's exact aspect ratio
       const vFov = THREE.MathUtils.degToRad(slot.camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
       const fs = slot.finalSize;
       const distH = (fs.y * 0.5) / Math.tan(vFov / 2);
       const distW = (Math.max(fs.x, fs.z) * 0.5) / Math.tan(hFov / 2);
-      const dist = Math.max(distH, distW, slot.radius * 1.45) * 1.28;
-      slot.camera.position.set(0, slot.kind === 'zombie' ? 0.18 : 0.28, dist);
+      const pad = slot.kind === 'zombie' ? 1.36 : 1.44;
+      const dist = Math.max(distH, distW, slot.radius * 1.42) * pad;
+      slot.camera.position.set(0, slot.kind === 'zombie' ? 0.14 : 0.24, dist);
       slot.camera.lookAt(0, 0, 0);
 
-      // Smooth turntable rotation (faster on hover)
-      slot.spinY += dt * (slot.hovered ? 1.55 : 0.52);
-      slot.wrapper.rotation.y = slot.spinY;
-      slot.wrapper.position.y = Math.sin(t * 1.9 + slot.basePhase) * 0.04;
+      // Idle: showcase crisp 3/4 front/side profile (never shows backs or head-on dots). Hover: spin 360°!
+      if (slot.hovered) {
+        slot.hoverSpin += dt * 1.45;
+      } else {
+        // Smoothly settle hoverSpin toward nearest 2π multiple
+        const target = Math.round(slot.hoverSpin / (Math.PI * 2)) * (Math.PI * 2);
+        slot.hoverSpin += (target - slot.hoverSpin) * Math.min(1, dt * 4.5);
+      }
+      const idleSway =
+        slot.kind === 'zombie'
+          ? Math.sin(t * 0.75 + slot.basePhase) * 0.42
+          : -0.26 + Math.sin(t * 0.65 + slot.basePhase) * 0.28;
+
+      slot.wrapper.rotation.y = idleSway + slot.hoverSpin;
+      slot.wrapper.position.y = Math.sin(t * 1.8 + slot.basePhase) * 0.035;
 
       const left = Math.floor(rect.left);
       const bottom = Math.floor(h - rect.bottom);

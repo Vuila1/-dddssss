@@ -189,10 +189,12 @@ function renderWeapons(category = 'all') {
       <article class="item-card glass" data-wid="${w.id}">
         <div class="card-3d-viewport" data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}">
           <span class="model-loading">Đang tải 3D...</span>
-          <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
         </div>
         <div class="card-body">
-          <span class="item-tag acc-${w.accent}">${w.tag}</span>
+          <div class="card-head-row">
+            <span class="item-tag acc-${w.accent}">${w.tag}</span>
+            <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
+          </div>
           <h3>${w.name}</h3>
           <p>${w.desc}</p>
         </div>
@@ -241,10 +243,12 @@ zombieGrid.innerHTML = ZOMBIES.map(
   <article class="item-card zombie-card glass" data-zid="${z.id}">
     <div class="card-3d-viewport zombie-viewport" data-model-url="${z.modelUrl}" data-kind="zombie" data-accent="${z.accent}">
       <span class="model-loading">Đang tải 3D...</span>
-      <button type="button" class="inspect-pill" aria-label="Xoay 360° ${z.name}">↻ Soi 360°</button>
     </div>
     <div class="card-body">
-      <span class="item-tag acc-${z.accent}">${z.role}</span>
+      <div class="card-head-row">
+        <span class="item-tag acc-${z.accent}">${z.role}</span>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${z.name}">↻ Soi 360°</button>
+      </div>
       <h3>${z.name}</h3>
       <p>${z.desc}</p>
     </div>

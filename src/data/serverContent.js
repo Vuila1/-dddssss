@@ -162,12 +162,12 @@ export const WEAPONS = [
   },
   {
     id: 'zm_nukebomb',
-    name: 'Bộ Bom ZP',
+    name: 'Bom Lây Nhiễm & Bộ Bom ZP',
     cat: 'gadget',
     tag: 'TRANG BỊ',
     accent: 'cyan',
     modelUrl: './models/zm_nukebomb.glb',
-    desc: 'Đầy đủ bom lửa, bom băng và bẫy laser quen thuộc giúp anh em giữ chốt và phối hợp chiến thuật.',
+    desc: 'Bom lây nhiễm đặc trưng của Zombie cùng trọn bộ bom lửa, bom băng và bẫy laser quen thuộc trong ZMP.',
   },
 ];
 
