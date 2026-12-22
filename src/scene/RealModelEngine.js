@@ -17,7 +17,7 @@ export const audioReactive = { energy: 0, bass: 0 };
 const gltfLoader = new GLTFLoader();
 const modelPromiseCache = new Map();
 
-const MODEL_CACHE_VER = 'v8';
+const MODEL_CACHE_VER = 'v9';
 
 export function loadCachedGLB(url) {
   const bustUrl = url.includes('?') ? `${url}&${MODEL_CACHE_VER}` : `${url}?${MODEL_CACHE_VER}`;

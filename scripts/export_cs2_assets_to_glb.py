@@ -46,7 +46,7 @@ ZOMBIES = [
     ("zm_boomer", 2.6, 768, "zombie_flip"),
     ("zm_china", 2.6, 768, "zombie_flip"),
     ("zm_banshee", 2.6, 768, "zombie_flip"),
-    ("zm_stamper", 2.6, 768, "zombie"),
+    ("zm_stamper", 2.6, 768, "zombie_flip"),
     ("zm_sting_finger", 2.6, 768, "zombie_flip"),
     ("zm_baltazar", 2.6, 768, "zombie_flip"),
 ]
@@ -256,13 +256,12 @@ ZOMBIE_POSES = {
         "arm_upper_r": (6, 0, 28), "arm_lower_r": (0, 0, 48),
     },
     "zm_stamper": {
-        # Raw mesh arms start at 59.6° from -Y, coffin spans Z in [-11.8, +11.8].
-        # Drop only 22° (keeps elbows/hands at |Z|>16 cleanly OUTSIDE coffin!), reach forearms forward along +X!
-        "spine_1": (0, 0, 3), "spine_2": (0, 0, 3), "head_0": (0, 0, -4),
-        "arm_upper_l": (22, 0, 26), "arm_lower_l": (0, 0, 42),
-        "arm_upper_r": (22, 0, 26), "arm_lower_r": (0, 0, 42),
-        "leg_upper_l": (0, 0, 6), "leg_lower_l": (0, 0, -8),
-        "leg_upper_r": (0, 0, -5), "leg_lower_r": (0, 0, -6),
+        # Front is -X (toes at X=-6.8, coffin strapped on BACK at X=+11 weighted to spine_3!).
+        # Keep spine strictly upright (0 deg) so coffin stays cleanly BEHIND legs with zero clipping,
+        # lower arms comfortably outside torso (32 deg) and bend forearms forward (48 deg) into combat stance!
+        "arm_upper_l": (32, 0, 22), "arm_lower_l": (0, 0, 48),
+        "arm_upper_r": (32, 0, 22), "arm_lower_r": (0, 0, 48),
+        "leg_upper_l": (0, 0, 5), "leg_lower_l": (0, 0, -6),
     },
     "zm_sting_finger": {
         # Agile predator stance: left arm poised outside hip, right arm raised forward ready to whip-claw!
