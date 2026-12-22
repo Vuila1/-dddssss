@@ -46,107 +46,165 @@ export class BgAtmosphere {
     this._animate();
   }
 
+  _createBiohazardGeometry() {
+    // Classic Zombie Plague Biohazard (☣) emblem: 3 sharp interlocking crescent lobes (1 top, 2 bottom) + central ring!
+    const shapes = [];
+    const angles = [Math.PI * 0.5, Math.PI * 0.5 + (Math.PI * 2) / 3, Math.PI * 0.5 + (Math.PI * 4) / 3];
+
+    // Exact crescent-lobe helper: intersection of outer circle minus offset inner circle!
+    const R1 = 0.54; // outer circle radius
+    const D1 = 0.44; // outer center distance from origin
+    const R2 = 0.41; // inner cutout radius
+    const D2 = 0.59; // inner cutout center distance (shifted outward to open the sharp horns!)
+    const dd = D2 - D1;
+    // Law of cosines for intersection angle on outer circle (centered at D1) & inner circle (centered at D2)
+    const cosA1 = Math.max(-1, Math.min(1, (R1 * R1 + dd * dd - R2 * R2) / (2 * R1 * dd)));
+    const a1 = Math.acos(cosA1);
+    const cosA2 = Math.max(-1, Math.min(1, (R2 * R2 + dd * dd - R1 * R1) / (2 * R2 * dd)));
+    const a2 = Math.acos(cosA2);
+
+    for (const ang of angles) {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const ox = ca * D1;
+      const oy = sa * D1;
+      const ix = ca * D2;
+      const iy = sa * D2;
+
+      const s = new THREE.Shape();
+      // Outer arc sweeping from (ang + a1) around the back to (ang + 2*PI - a1)
+      const stepsOuter = 36;
+      const start1 = ang + a1;
+      const end1 = ang + Math.PI * 2 - a1;
+      for (let k = 0; k <= stepsOuter; k++) {
+        const th = start1 + ((end1 - start1) * k) / stepsOuter;
+        const px = ox + Math.cos(th) * R1;
+        const py = oy + Math.sin(th) * R1;
+        if (k === 0) s.moveTo(px, py);
+        else s.lineTo(px, py);
+      }
+      // Inner cutout arc returning from (ang + PI + a2) back to (ang + PI - a2)
+      const stepsInner = 28;
+      const start2 = ang + Math.PI + a2;
+      const end2 = ang + Math.PI - a2;
+      for (let k = 0; k <= stepsInner; k++) {
+        const th = start2 + ((end2 - start2) * k) / stepsInner;
+        s.lineTo(ix + Math.cos(th) * R2, iy + Math.sin(th) * R2);
+      }
+      s.closePath();
+      shapes.push(s);
+    }
+
+    // Central connecting biohazard ring (3 curved segments between the lobes)
+    const rRingOut = 0.34;
+    const rRingIn = 0.23;
+    const ringShape = new THREE.Shape();
+    ringShape.absarc(0, 0, rRingOut, 0, Math.PI * 2, false);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, rRingIn, 0, Math.PI * 2, true);
+    ringShape.holes.push(hole);
+    shapes.push(ringShape);
+
+    const extrude = new THREE.ExtrudeGeometry(shapes, {
+      depth: 0.14,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.025,
+      bevelSegments: 2,
+      curveSegments: 20,
+    });
+    extrude.center();
+    return extrude;
+  }
+
   _buildVirusOrbs() {
-    // 7 floating 3D T-Virus / Bio-Hazard Energy Orbs placed across depth & screen flanks!
+    // 7 floating 3D Zombie Plague Biohazard (☣) emblems drifting & spinning across 3D parallax depth!
     const specs = [
-      { pos: [-7.2, 3.1, -6.5], scale: 1.05, col: 0x4ade80, ringCol: 0x22c55e, speed: 0.42 },
-      { pos: [7.8, -1.6, -5.8], scale: 0.92, col: 0x22c55e, ringCol: 0x38bdf8, speed: 0.54 },
-      { pos: [-8.8, -2.5, -9.0], scale: 1.35, col: 0x10b981, ringCol: 0x4ade80, speed: 0.34 },
-      { pos: [6.4, 4.2, -10.5], scale: 1.25, col: 0x38bdf8, ringCol: 0x4ade80, speed: 0.38 },
-      { pos: [-2.8, 4.8, -13.0], scale: 1.45, col: 0x4ade80, ringCol: 0x86efac, speed: 0.28 },
-      { pos: [2.4, -3.1, -11.5], scale: 0.85, col: 0x4ade80, ringCol: 0xfb923c, speed: 0.62 },
-      { pos: [9.6, 1.4, -14.0], scale: 1.65, col: 0x22c55e, ringCol: 0x38bdf8, speed: 0.24 },
+      { pos: [-7.0, 3.0, -6.5], scale: 1.15, col: 0x4ade80, edgeCol: 0x86efac, speed: 0.36 },
+      { pos: [7.6, -1.7, -5.8], scale: 1.05, col: 0x22c55e, edgeCol: 0x4ade80, speed: 0.44 },
+      { pos: [-8.6, -2.6, -9.2], scale: 1.45, col: 0x16a34a, edgeCol: 0x4ade80, speed: 0.28 },
+      { pos: [6.2, 4.1, -10.2], scale: 1.32, col: 0x4ade80, edgeCol: 0x38bdf8, speed: 0.32 },
+      { pos: [-2.6, 4.7, -12.8], scale: 1.50, col: 0x22c55e, edgeCol: 0x86efac, speed: 0.24 },
+      { pos: [2.2, -3.2, -11.2], scale: 0.95, col: 0x4ade80, edgeCol: 0xfb923c, speed: 0.48 },
+      { pos: [9.4, 1.5, -13.8], scale: 1.68, col: 0x22c55e, edgeCol: 0x4ade80, speed: 0.22 },
     ];
 
-    const icoOuter = new THREE.IcosahedronGeometry(0.95, 1);
-    const icoCore = new THREE.IcosahedronGeometry(0.46, 2);
-    const spikeGeo = new THREE.OctahedronGeometry(0.11, 0);
-    const ringGeo = new THREE.TorusGeometry(1.28, 0.018, 10, 48);
-
-    // Precompute 12 icosahedron vertex directions for T-Virus protein spikes
-    const spikeDirs = [];
-    const phi = (1 + Math.sqrt(5)) / 2;
-    for (const [x, y, z] of [
-      [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
-      [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
-      [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
-    ]) {
-      spikeDirs.push(new THREE.Vector3(x, y, z).normalize());
-    }
+    const bioGeo = this._createBiohazardGeometry();
+    const edgeGeo = new THREE.EdgesGeometry(bioGeo, 26);
+    const coreRingGeo = new THREE.RingGeometry(0.14, 0.21, 24);
+    const haloRingGeo = new THREE.TorusGeometry(1.18, 0.016, 8, 48);
 
     specs.forEach((sp, idx) => {
       const grp = new THREE.Group();
       grp.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
       grp.scale.setScalar(sp.scale);
 
-      // Glowing wireframe capsid shell
-      const shell = new THREE.Mesh(
-        icoOuter,
+      // Glowing translucent emerald 3D Biohazard body
+      const body = new THREE.Mesh(
+        bioGeo,
         new THREE.MeshBasicMaterial({
           color: sp.col,
-          wireframe: true,
           transparent: true,
-          opacity: 0.34,
+          opacity: 0.24,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      grp.add(body);
+
+      // Razor-sharp neon outline edges tracing the ☣ silhouette!
+      const edges = new THREE.LineSegments(
+        edgeGeo,
+        new THREE.LineBasicMaterial({
+          color: sp.edgeCol,
+          transparent: true,
+          opacity: 0.72,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      grp.add(shell);
+      grp.add(edges);
 
-      // Pulsing translucent T-Virus plasma core
+      // Subtle crimson-amber infected center accent (matches the red core in classic ZP Biohazard!)
       const core = new THREE.Mesh(
-        icoCore,
+        coreRingGeo,
         new THREE.MeshBasicMaterial({
-          color: sp.col,
+          color: 0xdc2626,
           transparent: true,
           opacity: 0.42,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          side: THREE.DoubleSide,
         })
       );
       grp.add(core);
 
-      // Virus protein spikes sticking out along capsid vertices
-      const spikeMat = new THREE.MeshBasicMaterial({
-        color: 0x86efac,
-        transparent: true,
-        opacity: 0.62,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      for (const dir of spikeDirs) {
-        const sk = new THREE.Mesh(spikeGeo, spikeMat);
-        sk.position.copy(dir).multiplyScalar(1.06);
-        sk.lookAt(dir.clone().multiplyScalar(2.0));
-        grp.add(sk);
-      }
-
-      // Dual tilted orbital containment rings
+      // Thin outer containment halo ring
       const ringA = new THREE.Mesh(
-        ringGeo,
+        haloRingGeo,
         new THREE.MeshBasicMaterial({
-          color: sp.ringCol,
-          transparent: true,
-          opacity: 0.32,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
-      );
-      ringA.rotation.set(Math.PI * 0.35, idx * 0.7, 0);
-      grp.add(ringA);
-
-      const ringB = new THREE.Mesh(
-        ringGeo,
-        new THREE.MeshBasicMaterial({
-          color: sp.col,
+          color: sp.edgeCol,
           transparent: true,
           opacity: 0.22,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      ringB.scale.setScalar(1.16);
-      ringB.rotation.set(-Math.PI * 0.42, 0.5, idx * 0.5);
+      grp.add(ringA);
+
+      const ringB = new THREE.Mesh(
+        haloRingGeo,
+        new THREE.MeshBasicMaterial({
+          color: sp.col,
+          transparent: true,
+          opacity: 0.14,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      ringB.scale.setScalar(1.14);
+      ringB.rotation.set(Math.PI * 0.42, 0.35, idx * 0.4);
       grp.add(ringB);
 
       this.scene.add(grp);
