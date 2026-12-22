@@ -17,22 +17,25 @@ export const audioReactive = { energy: 0, bass: 0 };
 const gltfLoader = new GLTFLoader();
 const modelPromiseCache = new Map();
 
+const MODEL_CACHE_VER = 'v6';
+
 export function loadCachedGLB(url) {
-  if (!modelPromiseCache.has(url)) {
+  const bustUrl = url.includes('?') ? `${url}&${MODEL_CACHE_VER}` : `${url}?${MODEL_CACHE_VER}`;
+  if (!modelPromiseCache.has(bustUrl)) {
     const p = new Promise((resolve, reject) => {
       gltfLoader.load(
-        url,
+        bustUrl,
         (gltf) => resolve(gltf.scene),
         undefined,
         (err) => {
-          modelPromiseCache.delete(url);
+          modelPromiseCache.delete(bustUrl);
           reject(err);
         }
       );
     });
-    modelPromiseCache.set(url, p);
+    modelPromiseCache.set(bustUrl, p);
   }
-  return modelPromiseCache.get(url).then((src) => src.clone(true));
+  return modelPromiseCache.get(bustUrl).then((src) => src.clone(true));
 }
 
 /**
@@ -434,9 +437,9 @@ export class HeroBazookaRocketGlide {
     // Gentle recoil + muzzle flash centered on barrel bore
     this.recoil = 0.16;
     this.muzzleLight.position.set(-1.38, 0.204, 0.091);
-    this.muzzleLight.intensity = 7.5;
-    this.muzzleSprite.material.opacity = 0.92;
-    this.muzzleSprite.scale.set(0.82, 0.82, 1);
+    this.muzzleLight.intensity = 5.5;
+    this.muzzleSprite.material.opacity = 0.62;
+    this.muzzleSprite.scale.set(0.52, 0.52, 1);
   }
 
   _spawnSmokePuff(pos) {
