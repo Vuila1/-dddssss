@@ -9,11 +9,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-DFNWSQQq.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ChzJiqb-.css">
+  <script type="module" crossorigin src="./assets/index-BWShILG7.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BPeI-Y62.css">
 </head>
 <body>
-  <!-- Fullscreen Interactive Three.js 3D WebGL Canvas -->
+  <!-- Subtle Ambient 3D Particle Backdrop -->
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
   <div class="vignette-overlay" aria-hidden="true"></div>
 
@@ -29,7 +29,7 @@
 
     <nav class="nav-links" aria-label="Điều hướng chính">
       <a href="#showcase">Xưởng 3D</a>
-      <a href="#why">Cam Kết Steam</a>
+      <a href="#evolution">1.6 vs CS2</a>
       <a href="#arsenal">Kho Vũ Khí</a>
       <a href="#zombies">Zombie &amp; Boss</a>
       <a href="#status">Trạng Thái</a>
@@ -50,154 +50,230 @@
   <main>
     <!-- SECTION 1: HERO -->
     <section class="hero" id="hero">
-      <div class="hero-content">
-        <div class="hero-badges">
-          <span class="badge badge-dev">⚡ ĐANG PHÁT TRIỂN • KHÈ HÀNG CHỜ MỞ</span>
-          <span class="badge badge-steam">🛡️ 100% QUA STEAM • KHÔNG LAUNCHER</span>
+      <div class="hero-grid">
+        <div class="hero-content">
+          <div class="hero-badges">
+            <span class="badge badge-dev">⚡ ĐANG PHÁT TRIỂN • KHÈ HÀNG CHỜ MỞ</span>
+            <span class="badge badge-steam">🛡️ 100% QUA STEAM • KHÔNG LAUNCHER</span>
+          </div>
+
+          <h1 class="hero-title">
+            PHỤC HƯNG VĂN MINH<br />
+            <span class="glow-text">NCT ZMP</span> TRÊN <span class="accent-ember">CS2</span>
+          </h1>
+
+          <p class="hero-lead">
+            Máy chủ <strong>Zombie Plague</strong> do người Việt &amp; vì người Việt — khởi nguồn cảm hứng từ thời hoàng kim ZMP 1.6, nay được tụi mình <strong>tự phát triển lại riêng cho Counter-Strike 2</strong>. Người ta bảo CS2 không làm được súng đặc biệt hay skin riêng? Tụi mình làm được, và đang hoàn thiện để sớm mở cửa đón anh em.
+          </p>
+
+          <div class="hero-cta">
+            <a href="https://discord.com/invite/FZuPFg9HHG" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
+              <span>Tham Gia Discord Chờ Ngày Mở Server</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="#arsenal" class="btn btn-ghost btn-lg">
+              <span>Xem Kho Vũ Khí 3D</span>
+            </a>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric">
+              <span class="metric-val" id="heroPlayers">-- / 32</span>
+              <span class="metric-lbl">Slot CS2 Trực Tuyến</span>
+            </div>
+            <div class="metric">
+              <span class="metric-val">12+</span>
+              <span class="metric-lbl">Vũ Khí Đặc Biệt</span>
+            </div>
+            <div class="metric">
+              <span class="metric-val">6 + 3</span>
+              <span class="metric-lbl">Class ZM &amp; Boss</span>
+            </div>
+            <div class="metric">
+              <span class="metric-val">0%</span>
+              <span class="metric-lbl">Launcher Ngoài</span>
+            </div>
+          </div>
         </div>
 
-        <h1 class="hero-title">
-          PHỤC HƯNG VĂN MINH<br />
-          <span class="glow-text">NCT ZMP</span> TRÊN <span class="accent-ember">CS2</span>
-        </h1>
-
-        <p class="hero-lead">
-          Máy chủ <strong>Zombie Plague Mod</strong> do người Việt &amp; vì người Việt — lấy cảm hứng từ thời hoàng kim ZMP 1.6 nhưng được tụi mình <strong>tự phát triển lại hoàn toàn cho Counter-Strike 2</strong>. Người ta bảo CS2 không làm được skin súng hay vũ khí đặc biệt? Tụi mình làm được, và đang hoàn thiện từng chi tiết để chuẩn bị mở cửa đón anh em.
-        </p>
-
-        <div class="hero-cta">
-          <a href="https://discord.com/invite/FZuPFg9HHG" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
-            <span>Tham Gia Discord Chờ Ngày Mở Server</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-          </a>
-          <a href="#showcase" class="btn btn-ghost btn-lg">
-            <span>Xoay Mô Hình 3D Vũ Khí</span>
-          </a>
-        </div>
-
-        <div class="hero-metrics">
-          <div class="metric">
-            <span class="metric-val" id="heroPlayers">-- / 32</span>
-            <span class="metric-lbl">Slot CS2 64-Tick</span>
+        <!-- Bounded Hero Real 3D Bazooka Frame -->
+        <div class="hero-3d-frame glass" id="heroModelBox" title="Kéo chuột để xoay mô hình Bazooka 3D thật">
+          <div class="frame-top-badge">
+            <span class="pulse-dot"></span>
+            <span>MODEL IN-GAME THẬT • BAZOOKA NCT</span>
           </div>
-          <div class="metric">
-            <span class="metric-val">12+</span>
-            <span class="metric-lbl">Vũ Khí Đặc Biệt CSO</span>
-          </div>
-          <div class="metric">
-            <span class="metric-val">6 + 3</span>
-            <span class="metric-lbl">Class ZM &amp; Chế Độ Boss</span>
-          </div>
-          <div class="metric">
-            <span class="metric-val">0%</span>
-            <span class="metric-lbl">Launcher Ngoài / Lo Ban</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hero 3D Interactive Hint -->
-      <div class="hero-3d-hud">
-        <div class="hud-pill">
-          <span class="hud-k">MÔ HÌNH 3D ĐANG HIỂN THỊ</span>
-          <span class="hud-v" id="activeModelLabel">BAZOOKA NCT — CNC EDITION</span>
-        </div>
-        <div class="hud-switchers" role="tablist" aria-label="Chọn mô hình 3D">
-          <button class="model-tab active" data-model="0">01 • Bazooka NCT</button>
-          <button class="model-tab" data-model="1">02 • Lõi Biohazard</button>
-          <button class="model-tab" data-model="2">03 • Janus Tesla</button>
+          <div class="stage-loader" id="heroLoader">Đang tải mô hình 3D thật...</div>
+          <div class="frame-bottom-hint">↻ Kéo để xoay 360°</div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: INTERACTIVE 3D ARMORY STAGE -->
+    <!-- SECTION 2: BOUNDED INTERACTIVE 3D SHOWCASE -->
     <section class="section showcase-section" id="showcase">
       <div class="section-head">
-        <span class="eyebrow">INTERACTIVE WEBGL 3D LAB</span>
-        <h2>Xưởng Dựng Vũ Khí &amp; Lõi Năng Lượng 3D</h2>
-        <p>Kéo thả trực tiếp chuột hoặc chạm tay ngay vùng giữa màn hình để xoay mô hình 3D theo thời gian thực.</p>
+        <span class="eyebrow">INTERACTIVE 3D SHOWCASE</span>
+        <h2>Soi Trực Tiếp Mô Hình 3D Trong Game</h2>
+        <p>Toàn bộ tài nguyên đều lấy trực tiếp từ bản dựng CS2 hiện tại của server. Kéo chuột trong khung để xoay 360° hoặc phóng to từng góc.</p>
       </div>
 
       <div class="showcase-stage">
-        <div class="drag-zone" id="dragZone" title="Kéo chuột để xoay mô hình 3D">
-          <span class="drag-hint">↻ Kéo để xoay 360° • Cuộn hoặc đổi mẫu bên dưới</span>
+        <div class="drag-zone glass" id="showcaseViewport" title="Kéo để xoay 360° • Cuộn chuột để phóng to/thu nhỏ">
+          <div class="frame-top-badge">
+            <span class="pulse-dot"></span>
+            <span id="activeModelLabel">BAZOOKA NCT</span>
+          </div>
+          <div class="stage-loader" id="showcaseLoader">Đang tải mô hình 3D...</div>
+          <span class="drag-hint">↻ Kéo để xoay 360° • Cuộn để Zoom</span>
         </div>
 
         <div class="showcase-panel glass">
           <div class="showcase-meta">
-            <span class="tag-green" id="scBadge">VŨ KHÍ ĐỘC QUYỀN • PRIMARY</span>
-            <h3 id="scTitle">Bazooka NCT (Carl-Gustaf Custom)</h3>
-            <p id="scDesc">Dựng 3D thép phay CNC chuẩn PBR CS2 với ống ngắm 28 cạnh kính phủ sapphire, cầu tiếp đạn thép nối hộp đạn lộ 5 viên đạn mini vỏ đồng đầu đỏ, logo NCT khắc neon nổi và tên lửa tự dí đa mục tiêu có lực giật lùi Rocket-Jump.</p>
+            <span class="tag-green" id="scBadge">VŨ KHÍ ĐẶC BIỆT • PRIMARY</span>
+            <h3 id="scTitle">Bazooka NCT</h3>
+            <p id="scDesc"></p>
           </div>
           <div class="showcase-specs" id="scSpecs"></div>
-          <div class="showcase-controls">
-            <button class="model-tab active" data-model="0">Bazooka NCT</button>
-            <button class="model-tab" data-model="1">Biohazard Core</button>
-            <button class="model-tab" data-model="2">Janus-7 Tesla</button>
+          <div class="showcase-controls" id="showcaseTabs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ZM_FLOOD CS 1.6 vs NCT CS2 HD COMPARISON -->
+    <section class="section evolution-section" id="evolution">
+      <div class="section-head">
+        <span class="eyebrow">TỪ KÝ ỨC 1.6 LÊN COUNTER-STRIKE 2</span>
+        <h2>Nâng Cấp Đồ Họa — Giữ Trọn Lối Chơi NTC Xưa</h2>
+        <p>Kéo thanh gạt ở giữa để so sánh trực tiếp bản đồ huyền thoại <strong>zm_flood</strong> giữa phiên bản CS 1.6 gốc và bản nâng cấp dành riêng cho NCT CS2.</p>
+      </div>
+
+      <div class="compare-shell glass">
+        <div class="compare-stage" id="compareStage" style="--split: 52%;">
+          <!-- Bottom Layer: CS2 HD (Right side revealed) -->
+          <img
+            src="./assets/zm_flood_cs2_hd.webp"
+            alt="zm_flood phiên bản nâng cấp đồ họa NCT CS2 HD"
+            class="compare-img compare-after"
+            draggable="false"
+          />
+
+          <!-- Top Clipped Layer: CS 1.6 Original (Left side revealed) -->
+          <div class="compare-before-wrap">
+            <img
+              src="./assets/zm_flood_cs16.webp"
+              alt="zm_flood phiên bản CS 1.6 gốc"
+              class="compare-img compare-before"
+              draggable="false"
+            />
+          </div>
+
+          <span class="compare-label lbl-left">CS 1.6 GỐC • ZM_FLOOD</span>
+          <span class="compare-label lbl-right">NCT CS2 HD • SOURCE 2</span>
+
+          <div class="compare-divider" aria-hidden="true">
+            <div class="compare-line"></div>
+            <div class="compare-handle">
+              <span>◀</span>
+              <span>▶</span>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            min="2"
+            max="98"
+            value="52"
+            aria-label="Thanh so sánh zm_flood CS 1.6 và NCT CS2 HD"
+            class="compare-range"
+            id="compareRange"
+          />
+        </div>
+
+        <div class="evolution-points">
+          <div class="evo-point">
+            <span class="evo-num">01</span>
+            <div>
+              <strong>Lột Xác Đồ Họa &amp; Ánh Sáng</strong>
+              <p>Vật liệu gạch đá, gỗ, mặt nước và đổ bóng được làm mới hoàn toàn theo chuẩn CS2, mang lại trải nghiệm sắc nét hơn hẳn.</p>
+            </div>
+          </div>
+          <div class="evo-point">
+            <span class="evo-num">02</span>
+            <div>
+              <strong>Bảo Toàn Gần Như Trọn Vẹn Lối Chơi Cũ</strong>
+              <p>Bố cục map, các góc thủ chốt quen thuộc và nhịp độ sinh tồn đặc trưng của NTC 1.6 được giữ nguyên vẹn.</p>
+            </div>
+          </div>
+          <div class="evo-point">
+            <span class="evo-num">03</span>
+            <div>
+              <strong>Tùy Chỉnh Đồng Bộ Từ Map Tới Vũ Khí</strong>
+              <p>Mọi chi tiết từ bản đồ, vũ khí đặc biệt, tạo hình Zombie cho tới âm thanh đều được làm lại mượt mà cho Source 2.</p>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 3: WHY NCT ZMP CS2 -->
+    <!-- SECTION 4: WHY NCT ZMP CS2 -->
     <section class="section" id="why">
       <div class="section-head">
         <span class="eyebrow">TÔN CHỈ PHÁT TRIỂN</span>
-        <h2>An Toàn Tuyệt Đối • Chất Lượng Tự Làm Riêng Cho CS2</h2>
-        <p>Không phải bản copy chắp vá — toàn bộ hệ thống gameplay, model, animation AG2 và âm thanh được tối ưu trực tiếp cho Source 2.</p>
+        <h2>Chơi An Toàn Qua Steam • Đậm Chất ZMP Việt Nam</h2>
+        <p>Xây dựng lại từ đầu cho Counter-Strike 2 để anh em chỉ cần bật game lên là vào chiến.</p>
       </div>
 
       <div class="pillars-grid">
         <article class="pillar-card glass">
           <div class="pillar-icon">🛡️</div>
-          <h3>100% Chạy Thẳng Qua Steam</h3>
-          <p>Không bắt tải bất kỳ Launcher ngoài nào, không sửa file hệ thống CS2. Vào thẳng server qua Steam Workshop chuẩn của Valve — chơi thoải mái, <strong>không lo bị VAC ban từ phía tụi mình</strong>.</p>
+          <h3>100% Chạy Qua Steam</h3>
+          <p>Không bắt tải Launcher ngoài, không can thiệp file game. Chạy hoàn toàn qua hệ thống chuẩn của Steam để anh em yên tâm không bị ban do bên mình.</p>
         </article>
 
         <article class="pillar-card glass">
           <div class="pillar-icon">🔫</div>
-          <h3>Vũ Khí Đặc Biệt Dựng Lại Cho CS2</h3>
-          <p>Model 3D viewmodel, shader thép chuẩn vật lý, animation nạp đạn AG2 mượt mà, icon HUD &amp; Killfeed riêng và hệ thống biến hình Janus / BCS hoàn chỉnh.</p>
+          <h3>Vũ Khí &amp; Skin Dựng Riêng</h3>
+          <p>Tự tay dựng lại dàn vũ khí đặc biệt, hoạt ảnh và âm thanh riêng cho CS2 — giữ đúng cảm giác đã tay thời hoàng kim.</p>
         </article>
 
         <article class="pillar-card glass">
           <div class="pillar-icon">🇻🇳</div>
           <h3>Do Người Việt &amp; Vì Người Việt</h3>
-          <p>Khởi nguồn cảm hứng từ kỷ niệm ZMP 1.6 huyền thoại, nhưng là dự án độc lập phát triển lại hoàn toàn cho thế hệ Counter-Strike 2 với giao diện &amp; menu tiếng Việt 100%.</p>
+          <p>Một đội ngũ độc lập muốn phục hưng cộng đồng ZMP tại Việt Nam với giao diện tiếng Việt gọn gàng, gần gũi.</p>
         </article>
 
         <article class="pillar-card glass">
           <div class="pillar-icon">⚡</div>
-          <h3>Hạ Tầng Ryzen 9 • Anti-Strafe</h3>
-          <p>Chạy trên máy chủ riêng <strong>Ryzen 9 7900</strong> đặt tại Singapore (ping VN ổn định ~33–50ms), 32 slot 64-tick, tích hợp tự động phát hiện &amp; kick Auto-Strafe.</p>
+          <h3>Máy Chủ Ổn Định • Ping Thấp</h3>
+          <p>Hạ tầng tối ưu cho người chơi Việt Nam, vận hành mượt mà 32 người chơi và liên tục tinh chỉnh theo góp ý từ cộng đồng.</p>
         </article>
       </div>
     </section>
 
-    <!-- SECTION 4: CUSTOM ARSENAL -->
+    <!-- SECTION 5: CUSTOM ARSENAL (EACH CARD = ITS OWN REAL 3D GLB!) -->
     <section class="section" id="arsenal">
       <div class="section-head">
-        <span class="eyebrow">CUSTOM CS2 WEAPONRY</span>
-        <h2>Kho Vũ Khí Đặc Biệt Đã Hoàn Thiện</h2>
-        <p>Từ vũ khí nạp đạn nền, hệ thống biến hình Mode 2 cho tới lựu đạn ZP 1.6 khoanh vùng tia laser.</p>
+        <span class="eyebrow">KHO VŨ KHÍ 3D THỰC TẾ</span>
+        <h2>Vũ Khí Đặc Biệt Trong Server</h2>
+        <p>Mỗi thẻ hiển thị trực tiếp mô hình 3D thật của từng món vũ khí. Bấm vào bất kỳ khẩu nào để mở phòng xoay 360°.</p>
       </div>
 
       <div class="filter-bar" id="weaponFilters">
-        <button class="filter-btn active" data-cat="all">Tất cả</button>
+        <button class="filter-btn active" data-cat="all">Tất cả (12)</button>
         <button class="filter-btn" data-cat="primary">Súng Chính</button>
         <button class="filter-btn" data-cat="secondary">Súng Lục</button>
         <button class="filter-btn" data-cat="melee">Cận Chiến</button>
-        <button class="filter-btn" data-cat="gadget">Bom &amp; Trang Bị ZP</button>
+        <button class="filter-btn" data-cat="gadget">Bom &amp; Trang Bị</button>
       </div>
 
       <div class="cards-grid" id="weaponGrid"></div>
     </section>
 
-    <!-- SECTION 5: ZOMBIE CLASSES & SPECIAL MODES -->
+    <!-- SECTION 6: ZOMBIE CLASSES (EACH CARD = ITS OWN REAL 3P ZOMBIE GLB!) -->
     <section class="section" id="zombies">
       <div class="section-head">
-        <span class="eyebrow">INFECTION &amp; BOSS MODES</span>
-        <h2>Đội Hình Zombie &amp; Chế Độ Đặc Biệt</h2>
-        <p>Mỗi class Zombie đều có ngoại hình 3D, tay góc nhìn thứ nhất, kỹ năng chủ động và chỉ số riêng biệt.</p>
+        <span class="eyebrow">ĐỘI HÌNH ZOMBIE &amp; BOSS</span>
+        <h2>Các Class Zombie &amp; Chế Độ Kinh Điển</h2>
+        <p>Mỗi class đều có ngoại hình 3D và phong cách chơi riêng biệt. Bấm vào từng Zombie để xoay xem chi tiết 360°.</p>
       </div>
 
       <div class="cards-grid" id="zombieGrid"></div>
@@ -206,27 +282,27 @@
         <div class="mode-card glass mode-nemesis">
           <span class="mode-badge">BOSS ZOMBIE</span>
           <h3>NEMESIS</h3>
-          <p>Máu trâu, tốc độ cao, kỹ năng <strong>Cuồng Nộ</strong> giảm knockback về gần 0 trong 5 giây cùng <strong>Leap 3 lần cộng dồn</strong> càn quét cả bản đồ.</p>
+          <p>Trùm Zombie áp đảo với sức chống chịu lớn, tốc độ bứt phá và khả năng áp sát cực mạnh khiến cả phòng phải hợp lực chống đỡ.</p>
         </div>
         <div class="mode-card glass mode-survivor">
           <span class="mode-badge">CHIẾN BINH CUỐI</span>
           <h3>SURVIVOR</h3>
-          <p>Trang bị độc quyền <strong>M134 Minigun</strong> khóa cứng không vứt súng, tốc độ chạy vượt trội sẵn sàng đấu tay đôi cả bầy Zombie.</p>
+          <p>Chiến binh mang hỏa lực Minigun áp đảo cùng độ cơ động cao, một mình cầm cự trước làn sóng Zombie dồn dập.</p>
         </div>
         <div class="mode-card glass mode-hero">
           <span class="mode-badge">LAST HUMAN</span>
           <h3>HERO</h3>
-          <p>Người sống sót cuối cùng nhận sức mạnh tăng dần theo số lượng Zombie còn lại — mỗi pha thủ chốt đều nghẹt thở tới giây cuối.</p>
+          <p>Người sống sót cuối cùng của trận đấu, nhận sức mạnh gia tăng để tạo nên những pha lật kèo nghẹt thở tới giây cuối.</p>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 6: LIVE TELEMETRY & ROADMAP -->
+    <!-- SECTION 7: LIVE TELEMETRY & ROADMAP -->
     <section class="section" id="status">
       <div class="section-head">
-        <span class="eyebrow">REAL-TIME TELEMETRY &amp; ROADMAP</span>
-        <h2>Trạng Thái Máy Chủ &amp; Lộ Trình Khai Mở</h2>
-        <p>Dữ liệu cập nhật trực tiếp từ máy chủ dev. Địa chỉ kết nối sẽ được mở công khai ngay khi ra mắt chính thức.</p>
+        <span class="eyebrow">TRẠNG THÁI &amp; LỘ TRÌNH</span>
+        <h2>Tiến Độ Phát Triển Máy Chủ</h2>
+        <p>Theo dõi tình trạng máy chủ thử nghiệm theo thời gian thực trong lúc tụi mình hoàn thiện cho ngày ra mắt.</p>
       </div>
 
       <div class="status-layout">
@@ -264,8 +340,8 @@
           <div class="connect-locked">
             <span class="lock-icon">🔒</span>
             <div>
-              <strong>Giai đoạn Phát triển &amp; Tinh chỉnh Nội bộ</strong>
-              <p>Hiện tụi mình chỉ khè trước để anh em gom quân trên Discord chờ ngày mở chính thức. Thông tin kết nối sẽ được công bố đầu tiên tại Discord!</p>
+              <strong>Đang Trong Giai Đoạn Phát Triển &amp; Khè Trước</strong>
+              <p>Hiện tụi mình đang hoàn thiện nốt các chi tiết cuối để ngày mở server chính thức được anh em ủng hộ hết mình. Thông tin kết nối sẽ công bố đầu tiên tại Discord!</p>
             </div>
           </div>
         </div>
@@ -276,22 +352,22 @@
             <li class="rm-done">
               <span class="rm-step">01</span>
               <div>
-                <strong>Hoàn thiện Core ZMP, Vũ khí CSO &amp; 6 Class Zombie</strong>
-                <p>Hệ thống AP/Tiền, Menu tiếng Việt, Bazooka, Dragon Cannon, dòng Janus, dòng Balrog, Bom Lửa/Băng/Laser Mine.</p>
+                <strong>Dựng Nền Tảng ZMP, Vũ Khí &amp; Các Class Zombie</strong>
+                <p>Hoàn thiện dàn vũ khí đặc biệt, tạo hình Zombie và hệ thống bản đồ nâng cấp trên CS2.</p>
               </div>
             </li>
             <li class="rm-active">
               <span class="rm-step">02</span>
               <div>
-                <strong>Cân bằng Gameplay &amp; Test Cộng Đồng (Hiện tại)</strong>
-                <p>Tinh chỉnh animation, âm thanh, độ mượt 32 slot 64-tick và lắng nghe góp ý từ anh em trên Discord.</p>
+                <strong>Hoàn Thiện &amp; Cân Bằng Trải Nghiệm (Hiện tại)</strong>
+                <p>Tinh chỉnh đồ họa, âm thanh, độ mượt và gom góp ý từ anh em trên Discord.</p>
               </div>
             </li>
             <li class="rm-next">
               <span class="rm-step">03</span>
               <div>
-                <strong>Khai Mở Server Chính Thức 24/7</strong>
-                <p>Mở cửa tự do qua Steam Workshop, công bố tên miền kết nối, bảng xếp hạng mùa &amp; sự kiện cộng đồng.</p>
+                <strong>Khai Mở Chính Thức 24/7</strong>
+                <p>Mở cửa rộng rãi qua Steam, công bố địa chỉ kết nối và khởi động chuỗi sự kiện cộng đồng.</p>
               </div>
             </li>
           </ol>
@@ -299,12 +375,12 @@
       </div>
     </section>
 
-    <!-- SECTION 7: FINAL CTA -->
+    <!-- SECTION 8: FINAL CTA -->
     <section class="section cta-section">
       <div class="cta-box glass">
         <img src="./assets/nct-logo.webp" alt="NCT ZMP Emblem" class="cta-emblem" />
         <h2>Hẹn Anh Em Ngày Khai Mở Chính Thức!</h2>
-        <p>Vào Discord ngay hôm nay để hóng tiến độ cập nhật từng khẩu súng mới, nhận vai trò thành viên đời đầu và góp ý xây dựng sân chơi ZMP CS2 chuẩn chất Việt.</p>
+        <p>Vào Discord ngay hôm nay để hóng tiến độ từng ngày, góp ý cùng tụi mình và chuẩn bị sẵn sàng cho ngày server chính thức mở cửa.</p>
         <a href="https://discord.com/invite/FZuPFg9HHG" target="_blank" rel="noopener" class="btn btn-primary btn-xl">
           <span>Tham Gia Discord NCT ZMP Ngay</span>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -324,6 +400,23 @@
       </div>
     </div>
   </footer>
+
+  <!-- Full 360° Interactive 3D Model Inspector Modal -->
+  <div class="inspector-modal" id="inspectorModal" aria-hidden="true">
+    <div class="inspector-backdrop" id="inspectorBackdrop"></div>
+    <div class="inspector-dialog glass" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" aria-label="Đóng khung xem 3D">✕</button>
+      <div class="modal-viewport" id="modalViewport">
+        <div class="stage-loader" id="modalLoader">Đang tải mô hình 3D...</div>
+        <span class="drag-hint">↻ Kéo để xoay 360° • Cuộn để Zoom</span>
+      </div>
+      <div class="modal-info">
+        <span class="tag-green" id="modalTag">MODEL 3D</span>
+        <h3 id="modalTitle">—</h3>
+        <p id="modalDesc">—</p>
+      </div>
+    </div>
+  </div>
 
 </body>
 </html>

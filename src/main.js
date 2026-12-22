@@ -1,8 +1,17 @@
 import './style.css';
-import { NctScene3D } from './scene/NctScene3D.js';
-import { MODEL_SHOWCASE, WEAPONS, ZOMBIES } from './data/serverContent.js';
+import { BgAtmosphere } from './scene/BgAtmosphere.js';
+import { BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
+import { SHOWCASE_PRESETS, WEAPONS, ZOMBIES } from './data/serverContent.js';
 
 const $ = (id) => document.getElementById(id);
+
+const ACCENT_HEX = {
+  green: 0x4ade80,
+  ember: 0xfb923c,
+  gold: 0xfacc15,
+  cyan: 0x38bdf8,
+  purple: 0xc084fc,
+};
 
 function fmtUptime(sec) {
   sec = Math.max(0, Math.floor(Number(sec) || 0));
@@ -23,20 +32,45 @@ function fmtMMSS(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// 1. Initialize Three.js 3D Engine
-const canvas = $('bg-canvas');
-const scene3d = new NctScene3D(canvas);
-scene3d.bindDragElement($('dragZone'));
+// 1. Subtle Ambient Background Canvas (particles + grid, never overlaps cards)
+new BgAtmosphere($('bg-canvas'));
 
-// 2. Model Switcher Logic
-function selectModel(idx) {
-  const item = MODEL_SHOWCASE[idx] || MODEL_SHOWCASE[0];
-  scene3d.setModel(item.id);
+// 2. Hero Bounded Real 3D Bazooka Viewer (fits cleanly inside its right-hand frame!)
+const heroViewer = new BoundedModelViewer($('heroModelBox'), {
+  autoRotate: true,
+  allowZoom: false,
+  accent: 0x4ade80,
+  pad: 1.32,
+});
+heroViewer.loadModel('./models/bazooka.glb', {
+  kind: 'weapon',
+  onLoading: (busy) => {
+    const el = $('heroLoader');
+    if (el) el.style.display = busy ? 'flex' : 'none';
+  },
+});
+
+// 3. Section 2 Bounded Interactive 3D Showcase Viewer (strictly inside .drag-zone!)
+const showcaseViewer = new BoundedModelViewer($('showcaseViewport'), {
+  autoRotate: true,
+  allowZoom: true,
+  accent: 0x4ade80,
+  pad: 1.36,
+});
+
+function renderShowcaseTabs() {
+  $('showcaseTabs').innerHTML = SHOWCASE_PRESETS.map(
+    (p, idx) => `<button class="model-tab${idx === 0 ? ' active' : ''}" data-preset="${idx}">${p.title}</button>`
+  ).join('');
+}
+
+function selectShowcasePreset(idx) {
+  const item = SHOWCASE_PRESETS[idx] || SHOWCASE_PRESETS[0];
   $('activeModelLabel').textContent = item.label;
   $('scBadge').textContent = item.badge;
   $('scTitle').textContent = item.title;
   $('scDesc').textContent = item.desc;
-  $('scSpecs').innerHTML = item.specs
+  $('scSpecs').innerHTML = item.highlights
     .map(
       (s) => `
       <div class="spec-item">
@@ -46,35 +80,150 @@ function selectModel(idx) {
     )
     .join('');
 
-  document.querySelectorAll('.model-tab').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.model) === item.id);
+  document.querySelectorAll('#showcaseTabs .model-tab').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.preset) === idx);
+  });
+
+  showcaseViewer.loadModel(item.modelUrl, {
+    kind: item.kind,
+    onLoading: (busy) => {
+      const el = $('showcaseLoader');
+      if (el) el.style.display = busy ? 'flex' : 'none';
+    },
   });
 }
 
-document.querySelectorAll('.model-tab').forEach((btn) => {
-  btn.addEventListener('click', () => selectModel(Number(btn.dataset.model)));
+renderShowcaseTabs();
+$('showcaseTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.model-tab');
+  if (!btn) return;
+  selectShowcasePreset(Number(btn.dataset.preset));
 });
-selectModel(0);
+selectShowcasePreset(0);
 
-// 3. Render Filterable Weapons Grid
+// 4. zm_flood CS 1.6 vs NCT CS2 HD Split Comparison Slider
+const compareStage = $('compareStage');
+const compareRange = $('compareRange');
+
+function setCompareSplit(pct) {
+  const clamped = Math.max(2, Math.min(98, Number(pct) || 50));
+  compareStage.style.setProperty('--split', `${clamped}%`);
+  compareRange.value = String(clamped);
+}
+
+compareRange.addEventListener('input', (e) => setCompareSplit(e.target.value));
+
+let draggingCompare = false;
+function updateSplitFromPointer(clientX) {
+  const rect = compareStage.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  const pct = ((clientX - rect.left) / rect.width) * 100;
+  setCompareSplit(pct);
+}
+compareStage.addEventListener('pointerdown', (e) => {
+  draggingCompare = true;
+  compareStage.setPointerCapture(e.pointerId);
+  updateSplitFromPointer(e.clientX);
+});
+compareStage.addEventListener('pointermove', (e) => {
+  if (!draggingCompare) return;
+  updateSplitFromPointer(e.clientX);
+});
+compareStage.addEventListener('pointerup', () => { draggingCompare = false; });
+compareStage.addEventListener('pointercancel', () => { draggingCompare = false; });
+
+// 5. Shared Scissor-Rendered 3D Card Shelf (1 WebGLRenderer for ALL 18 real CS2 models!)
+const cardShelf = new CardModelShelf();
+
+// 6. Full 360° Model Inspector Modal (lazy-created on first open)
+let modalViewer = null;
+const modal = $('inspectorModal');
+
+function openInspector({ title, tag, desc, modelUrl, kind, accent }) {
+  $('modalTitle').textContent = title;
+  $('modalTag').textContent = tag;
+  $('modalDesc').textContent = desc;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+
+  if (!modalViewer) {
+    modalViewer = new BoundedModelViewer($('modalViewport'), {
+      autoRotate: true,
+      allowZoom: true,
+      accent: ACCENT_HEX[accent] || 0x4ade80,
+      pad: 1.32,
+    });
+  }
+  setTimeout(() => modalViewer.resize(), 30);
+  modalViewer.loadModel(modelUrl, {
+    kind,
+    onLoading: (busy) => {
+      const el = $('modalLoader');
+      if (el) el.style.display = busy ? 'flex' : 'none';
+    },
+  });
+}
+
+function closeInspector() {
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+}
+$('modalClose').addEventListener('click', closeInspector);
+$('inspectorBackdrop').addEventListener('click', closeInspector);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && modal.classList.contains('open')) closeInspector();
+});
+
+// 7. Render Weapons Grid — Every Card Displays Its Own Real 3D GLB!
+const weaponGrid = $('weaponGrid');
+
 function renderWeapons(category = 'all') {
+  cardShelf.clearContainer(weaponGrid);
   const list = category === 'all' ? WEAPONS : WEAPONS.filter((w) => w.cat === category);
-  $('weaponGrid').innerHTML = list
+
+  weaponGrid.innerHTML = list
     .map(
       (w) => `
-      <article class="item-card glass">
-        <div>
+      <article class="item-card glass" data-wid="${w.id}">
+        <div class="card-3d-viewport" data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}">
+          <span class="model-loading">Đang tải 3D...</span>
+          <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
+        </div>
+        <div class="card-body">
           <span class="item-tag acc-${w.accent}">${w.tag}</span>
           <h3>${w.name}</h3>
           <p>${w.desc}</p>
         </div>
-        <div class="chips">
-          ${w.stats.map((s) => `<span class="chip">${s}</span>`).join('')}
-        </div>
       </article>`
     )
     .join('');
+
+  weaponGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
+    cardShelf.register(vp, {
+      url: vp.dataset.modelUrl,
+      kind: 'weapon',
+      accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
+    });
+  });
 }
+
+weaponGrid.addEventListener('click', (e) => {
+  const card = e.target.closest('.item-card');
+  if (!card) return;
+  const w = WEAPONS.find((item) => item.id === card.dataset.wid);
+  if (w) {
+    openInspector({
+      title: w.name,
+      tag: `${w.tag} • MODEL 3D TRONG GAME`,
+      desc: w.desc,
+      modelUrl: w.modelUrl,
+      kind: 'weapon',
+      accent: w.accent,
+    });
+  }
+});
 
 $('weaponFilters').addEventListener('click', (e) => {
   const btn = e.target.closest('.filter-btn');
@@ -85,22 +234,48 @@ $('weaponFilters').addEventListener('click', (e) => {
 });
 renderWeapons('all');
 
-// 4. Render Zombie Classes Grid
-$('zombieGrid').innerHTML = ZOMBIES.map(
+// 8. Render Zombie Classes Grid — Every Card Displays Its Own Real 3P Zombie GLB!
+const zombieGrid = $('zombieGrid');
+zombieGrid.innerHTML = ZOMBIES.map(
   (z) => `
-  <article class="item-card glass">
-    <div>
+  <article class="item-card zombie-card glass" data-zid="${z.id}">
+    <div class="card-3d-viewport zombie-viewport" data-model-url="${z.modelUrl}" data-kind="zombie" data-accent="${z.accent}">
+      <span class="model-loading">Đang tải 3D...</span>
+      <button type="button" class="inspect-pill" aria-label="Xoay 360° ${z.name}">↻ Soi 360°</button>
+    </div>
+    <div class="card-body">
       <span class="item-tag acc-${z.accent}">${z.role}</span>
       <h3>${z.name}</h3>
       <p>${z.desc}</p>
     </div>
-    <div class="chips">
-      <span class="chip">⚡ ${z.skill}</span>
-    </div>
   </article>`
 ).join('');
 
-// 5. Live Safe Public Telemetry Poll (zero origin IP / zero secrets)
+zombieGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
+  cardShelf.register(vp, {
+    url: vp.dataset.modelUrl,
+    kind: 'zombie',
+    accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
+  });
+});
+
+zombieGrid.addEventListener('click', (e) => {
+  const card = e.target.closest('.item-card');
+  if (!card) return;
+  const z = ZOMBIES.find((item) => item.id === card.dataset.zid);
+  if (z) {
+    openInspector({
+      title: z.name,
+      tag: `${z.role} • MODEL 3D TRONG GAME`,
+      desc: z.desc,
+      modelUrl: z.modelUrl,
+      kind: 'zombie',
+      accent: z.accent,
+    });
+  }
+});
+
+// 9. Live Safe Public Telemetry Poll (zero origin IP / zero secrets)
 async function pollLiveStatus() {
   const endpoints = ['/api/v1/public-status', 'https://nct2.online/api/v1/public-status'];
   let data = null;
@@ -112,7 +287,7 @@ async function pollLiveStatus() {
         break;
       }
     } catch {
-      // fallback to next endpoint
+      // try fallback
     }
   }
 
@@ -137,8 +312,8 @@ async function pollLiveStatus() {
     ? 'NCT ZMP Mod CS2 — Đang Chạy Trực Tiếp'
     : 'NCT ZMP Mod CS2 — Đang Bảo Trì / Cập Nhật';
   $('srvSub').textContent = data.patch_version
-    ? `Counter-Strike 2 Build v${data.patch_version} • 32 Slot 64-Tick`
-    : '32 Slot 64-Tick • 100% Steam Workshop';
+    ? `Counter-Strike 2 Build v${data.patch_version} • 32 Slot`
+    : '32 Slot • 100% Steam Workshop';
 
   $('stMap').textContent = online ? `${data.map_label || data.map}` : '—';
   $('stPlayers').textContent = `${data.humans} / ${data.max_players}`;
