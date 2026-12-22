@@ -355,19 +355,16 @@ main, .footer { position: relative; z-index: 2; }
   color: var(--muted);
 }
 
-/* Floating Hero -> Showcase Glide 3D Stage (glides cleanly into .drag-zone!) */
-#glide-stage-wrap {
+/* Floating Rocket-Firing Bazooka Glide Stage (Hero -> Card #1 in #arsenal!) */
+#bazooka-glide-wrap {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 5;
   will-change: transform;
-  border-radius: 16px;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
-  cursor: grab;
 }
-#glide-stage-wrap:active { cursor: grabbing; }
 
 .hero-3d-anchor {
   height: 460px;

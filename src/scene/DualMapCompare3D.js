@@ -18,7 +18,7 @@ function createSkyDome({ topHex, midHex, horizonHex, sunHex, cloudTintHex, cloud
       uSun: { value: new THREE.Color(sunHex) },
       uCloudTint: { value: new THREE.Color(cloudTintHex) },
       uCloudStrength: { value: cloudStrength },
-      uSunDir: { value: new THREE.Vector3(-0.62, 0.34, -0.71).normalize() },
+      uSunDir: { value: new THREE.Vector3(-0.58, 0.42, -0.69).normalize() },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -67,7 +67,6 @@ function createSkyDome({ topHex, midHex, horizonHex, sunHex, cloudTintHex, cloud
         vec3 col = mix(uHorizon, uMid, smoothstep(-0.04, 0.24, h));
         col = mix(col, uTop, smoothstep(0.22, 0.82, h));
 
-        // Soft volumetric sunlit sky clouds above horizon
         if (d.y > 0.01) {
           vec2 uv = d.xz / (d.y + 0.28) * 1.45;
           float c = fbm(uv + vec2(2.3, -1.7));
@@ -75,12 +74,10 @@ function createSkyDome({ topHex, midHex, horizonHex, sunHex, cloudTintHex, cloud
           col = mix(col, uCloudTint, mask);
         }
 
-        // Warm sun bloom near horizon/clouds (matches real CS2 Italy skybox!)
         float sunAmt = max(dot(d, uSunDir), 0.0);
         col += uSun * pow(sunAmt, 10.0) * 0.45;
         col += vec3(1.0, 0.98, 0.95) * pow(sunAmt, 96.0) * 0.75;
 
-        // Bright soft ground mist below horizon like noclip CS2 sky void
         if (d.y < 0.0) {
           col = mix(uHorizon, vec3(0.95, 0.97, 1.0), smoothstep(0.0, -0.35, d.y));
         }
@@ -92,11 +89,79 @@ function createSkyDome({ topHex, midHex, horizonHex, sunHex, cloudTintHex, cloud
 }
 
 /**
+ * Animated Source 2 Crystal-Clear Shallow Water Shader for CS2 zm_flood!
+ * - Looking down: ~82% transparent so sunlit mossy cobblestones & crisp building shadows shine cleanly through!
+ * - Grazing angles: gentle animated ripples, subtle Fresnel sky reflection & sparkling sun glints (zero white glare!).
+ */
+function createCs2WaterMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(-0.55, 0.62, -0.56).normalize() },
+      uSkyCol: { value: new THREE.Color('#c7daf8') },
+      uWaterTint: { value: new THREE.Color('#193424') },
+      uSunCol: { value: new THREE.Color('#fff1d0') },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSkyCol;
+      uniform vec3 uWaterTint;
+      uniform vec3 uSunCol;
+      varying vec3 vWorldPos;
+
+      float wave(vec2 p, float t) {
+        float w = sin(p.x * 3.1 + t * 1.15) * 0.35;
+        w += sin(p.y * 4.2 - t * 0.95 + p.x * 1.3) * 0.30;
+        w += sin((p.x - p.y) * 6.8 + t * 1.55) * 0.20;
+        w += cos((p.x * 2.1 + p.y * 5.7) - t * 1.3) * 0.15;
+        return w;
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float e = 0.04;
+        float h0 = wave(p, uTime);
+        float hx = wave(p + vec2(e, 0.0), uTime);
+        float hz = wave(p + vec2(0.0, e), uTime);
+
+        vec3 n = normalize(vec3((h0 - hx) * 1.8, 1.0, (h0 - hz) * 1.8));
+        vec3 v = normalize(cameraPosition - vWorldPos);
+
+        // Fresnel: crystal clear looking straight into riverbed, soft sky sheen at grazing angles
+        float ndv = max(dot(n, v), 0.0);
+        float fresnel = pow(1.0 - ndv, 3.2);
+
+        // Subtle animated caustics shimmer
+        float caustic = smoothstep(0.35, 0.92, h0 * 0.5 + 0.5) * 0.14;
+
+        // Crisp sun micro-sparkles on wave crests (clamped so never washes out white!)
+        vec3 halfV = normalize(uSunDir + v);
+        float spec = pow(max(dot(n, halfV), 0.0), 96.0) * 0.55;
+
+        vec3 col = mix(uWaterTint, uSkyCol, fresnel * 0.52) + uSunCol * (spec + caustic);
+        float alpha = clamp(0.16 + fresnel * 0.42 + spec * 0.35, 0.14, 0.62);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+/**
  * Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway Comparator (placed below <footer>).
- * - Zero borders, zero rounded corners, zero boxes — pure fullscreen noclip 3D diorama!
- * - LEFT half (0..splitX): real 3D zm_flood_cs16.glb (chateau.wad + itsitaly.wad + CS 1.6 sky)
- * - RIGHT half (splitX..w): real 3D zm_flood_cs2.glb (CS2 pak01_dir.vpk PBR + bright CS2 Italy sky)
- * - Exact FrontSide backface culling: outer walls between camera and courtyard vanish automatically!
+ * - LEFT half: real 3D zm_flood_cs16.glb (chateau.wad + itsitaly.wad + CS 1.6 sky)
+ * - RIGHT half: real 3D zm_flood_cs2.glb (CS2 pak01_dir.vpk PBR + real PCFSoftShadowMap sun shadows + animated clear Source 2 water + sunlit CS2 sky!)
  */
 export class DualMapCompare3D {
   constructor(stageEl, { dividerEl, handleEl, loaderEl, btnReset, btnAutoRot } = {}) {
@@ -108,6 +173,8 @@ export class DualMapCompare3D {
     this.draggingSplit = false;
     this.loaded = false;
     this.visible = false;
+    this.waterMat = createCs2WaterMaterial();
+    this.clock = new THREE.Clock();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -116,14 +183,15 @@ export class DualMapCompare3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setScissorTest(true);
     this.renderer.domElement.className = 'map3d-canvas';
     this.stageEl.prepend(this.renderer.domElement);
 
-    // Camera starts at South slightly-West low noclip angle (identical to real CS2 zm_flood noclip screenshot!):
-    // South outer wall vanishes -> open flooded courtyard center-left + wooden house bottom-right + ramp + stone back walls!
+    // Camera starts at South slightly-West low noclip angle (matches real CS2 zm_flood noclip screenshots!)
     this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 220);
     this.defaultCamPos = new THREE.Vector3(-1.4, 2.35, 13.4);
     this.camera.position.copy(this.defaultCamPos);
@@ -141,7 +209,7 @@ export class DualMapCompare3D {
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.65;
 
-    // SCENE A (LEFT): Classic CS 1.6 GoldSrc zm_flood + classic pale sky
+    // SCENE A (LEFT): Classic CS 1.6 GoldSrc zm_flood (flat radiosity lighting, no harsh real-time shadows)
     this.sceneOld = new THREE.Scene();
     this.sceneOld.add(
       createSkyDome({
@@ -158,11 +226,11 @@ export class DualMapCompare3D {
     sun16.position.set(8, 16, 10);
     this.sceneOld.add(sun16);
 
-    // SCENE B (RIGHT): NCT CS2 HD Source 2 zm_flood + bright sunlit CS2 Italy sky (zero white water glare!)
+    // SCENE B (RIGHT): NCT CS2 HD Source 2 zm_flood + real crisp sun shadows onto riverbed + sunlit sky!
     this.sceneNew = new THREE.Scene();
     this.sceneNew.add(
       createSkyDome({
-        topHex: '#8cb3f5',
+        topHex: '#89b1f5',
         midHex: '#d5c9ee',
         horizonHex: '#f8fbff',
         sunHex: '#ffd7b8',
@@ -170,13 +238,25 @@ export class DualMapCompare3D {
         cloudStrength: 0.45,
       })
     );
-    const hemi2 = new THREE.HemisphereLight(0xf1f5ff, 0x5c5346, 1.35);
+    const hemi2 = new THREE.HemisphereLight(0xdbe8ff, 0x3b352c, 0.92);
     this.sceneNew.add(hemi2);
-    const sun2 = new THREE.DirectionalLight(0xfff0d8, 2.05);
-    sun2.position.set(-10, 15, -8);
+
+    const sun2 = new THREE.DirectionalLight(0xfff2dc, 2.55);
+    sun2.position.set(-11, 14, -10);
+    sun2.castShadow = true;
+    sun2.shadow.mapSize.set(2048, 2048);
+    sun2.shadow.camera.near = 2;
+    sun2.shadow.camera.far = 48;
+    sun2.shadow.camera.left = -9;
+    sun2.shadow.camera.right = 9;
+    sun2.shadow.camera.top = 9;
+    sun2.shadow.camera.bottom = -9;
+    sun2.shadow.bias = -0.0008;
+    sun2.shadow.normalBias = 0.03;
     this.sceneNew.add(sun2);
-    const fill2 = new THREE.DirectionalLight(0xb8d4ff, 0.72);
-    fill2.position.set(12, 8, 12);
+
+    const fill2 = new THREE.DirectionalLight(0xa6c8ff, 0.48);
+    fill2.position.set(10, 7, 11);
     this.sceneNew.add(fill2);
 
     this._bindSplitControls();
@@ -261,29 +341,44 @@ export class DualMapCompare3D {
         loadCachedGLB('./models/zm_flood_cs2.glb'),
       ]);
 
-      const prepCutaway = (root) => {
-        root.traverse((obj) => {
-          if (obj.isMesh && obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const m of mats) {
-              // Strictly FrontSide so walls between outside camera and interior courtyard vanish automatically!
-              m.side = THREE.FrontSide;
-              if (m.map) {
-                m.map.colorSpace = THREE.SRGBColorSpace;
-                m.map.anisotropy = 8;
-              }
-              if (m.name === 'cs2_water' || m.name === 'cs16_!cxwaterc') {
-                m.depthWrite = false;
-                obj.renderOrder = 2;
-              }
-              m.needsUpdate = true;
+      mOld.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            m.side = THREE.FrontSide;
+            if (m.map) {
+              m.map.colorSpace = THREE.SRGBColorSpace;
+              m.map.anisotropy = 8;
+            }
+            if (m.name === 'cs16_!cxwaterc') {
+              m.depthWrite = false;
+              obj.renderOrder = 2;
             }
           }
-        });
-      };
+        }
+      });
 
-      prepCutaway(mOld);
-      prepCutaway(mNew);
+      mNew.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const m = obj.material;
+        if (m && m.name === 'cs2_water') {
+          // Replace static water with animated crystal-clear Fresnel Source 2 water shader!
+          obj.material = this.waterMat;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          obj.renderOrder = 3;
+          return;
+        }
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (m) {
+          m.side = THREE.FrontSide;
+          if (m.map) {
+            m.map.colorSpace = THREE.SRGBColorSpace;
+            m.map.anisotropy = 8;
+          }
+        }
+      });
 
       this.sceneOld.add(mOld);
       this.sceneNew.add(mNew);
@@ -311,6 +406,7 @@ export class DualMapCompare3D {
     const h = this.stageEl.clientHeight;
     if (w < 4 || h < 4) return;
 
+    this.waterMat.uniforms.uTime.value = this.clock.getElapsedTime();
     this.controls.update();
 
     const splitPx = Math.floor(w * this.splitRatio);
@@ -322,7 +418,7 @@ export class DualMapCompare3D {
       this.renderer.render(this.sceneOld, this.camera);
     }
 
-    // RIGHT: NCT CS2 HD
+    // RIGHT: NCT CS2 HD (with real sun shadows & animated clear water!)
     if (w - splitPx > 0) {
       this.renderer.setScissor(splitPx, 0, w - splitPx, h);
       this.renderer.render(this.sceneNew, this.camera);

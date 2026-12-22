@@ -55,9 +55,6 @@ export function createStudioEnv(renderer) {
   }
 }
 
-/**
- * Normalize & center any loaded CS2 .glb so it fits cleanly inside a target bounding box.
- */
 function normalizeModel(root, targetExtent = 2.4, kind = 'weapon') {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -116,33 +113,34 @@ function addStudioLights(scene, accentHex = 0x4ade80) {
 }
 
 /**
- * Seamless Scroll-Gliding Hero -> Showcase 3D Stage!
- * - In Hero: floats FREELY (no border box!) on the right side over heroAnchorEl.
- * - As user scrolls down to #showcase: glides smoothly and docks 100% pixel-perfectly INSIDE
- *   showcaseZoneEl (.drag-zone), enabling full 360° OrbitControls without EVER clipping right panel!
+ * Hero Big Floating Bazooka (with live 3D Rocket Launch + Recoil + Smoke Trail like v1!)
+ * that smoothly glides on scroll from Hero -> Mid-page Showcase moment -> Docks 100% EXACTLY
+ * into the Bazooka NCT card inside #arsenal (becoming a calm static card model once docked!).
  */
-export class HeroToShowcaseGlideViewer {
-  constructor(heroAnchorEl, showcaseZoneEl, { loaderEl, accent = 0x4ade80 } = {}) {
+export class HeroBazookaRocketGlide {
+  constructor(heroAnchorEl, getTargetCardViewportFn) {
     this.heroAnchorEl = heroAnchorEl;
-    this.showcaseZoneEl = showcaseZoneEl;
-    this.loaderEl = loaderEl;
-    this.currentGroup = null;
-    this.currentUrl = null;
-    this.loadSeq = 0;
-    this.docked = false;
+    this.getTargetCardViewport = getTargetCardViewportFn;
+    this.gunGroup = null;
+    this.pivot = new THREE.Group();
+    this.loaded = false;
+    this.dockProgress = 0; // 0 = Hero (big + firing rockets), 1 = docked inside Weapon Card #1 (calm!)
+    this.recoil = 0;
+    this.rocketTimer = 0.8;
+    this.activeRockets = [];
+    this.smokeParticles = [];
     this._lastW = 0;
     this._lastH = 0;
 
-    // Floating container that glides from Hero right-half -> Showcase .drag-zone interior
     this.stageWrap = document.createElement('div');
-    this.stageWrap.id = 'glide-stage-wrap';
+    this.stageWrap.id = 'bazooka-glide-wrap';
     document.body.appendChild(this.stageWrap);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.className = 'bounded-webgl-canvas';
     this.stageWrap.appendChild(this.renderer.domElement);
@@ -150,121 +148,182 @@ export class HeroToShowcaseGlideViewer {
     this.scene = new THREE.Scene();
     const envTex = createStudioEnv(this.renderer);
     if (envTex) this.scene.environment = envTex;
-    addStudioLights(this.scene, accent);
+    addStudioLights(this.scene, 0x4ade80);
+    this.scene.add(this.pivot);
 
-    // Subtle pedestal ring (fades in smoothly when docked inside Showcase frame!)
-    const ringGeo = new THREE.RingGeometry(1.12, 1.18, 64);
-    this.ringMat = new THREE.MeshBasicMaterial({
-      color: accent,
-      transparent: true,
-      opacity: 0.0,
-      side: THREE.DoubleSide,
-    });
-    this.pedestalRing = new THREE.Mesh(ringGeo, this.ringMat);
-    this.pedestalRing.rotation.x = -Math.PI / 2;
-    this.pedestalRing.position.y = -1.15;
-    this.scene.add(this.pedestalRing);
+    // Subtle glowing muzzle flash light
+    this.muzzleLight = new THREE.PointLight(0xff8c2b, 0, 5.5);
+    this.pivot.add(this.muzzleLight);
 
-    this.camera = new THREE.PerspectiveCamera(35, 1.2, 0.05, 80);
-    this.camera.position.set(0, 0.4, 5.2);
-
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.07;
-    this.controls.enablePan = false;
-    this.controls.enableZoom = false; // enabled only when docked in Showcase so page scrolling stays natural!
-    this.controls.autoRotate = true;
-    this.controls.autoRotateSpeed = 1.35;
+    this.camera = new THREE.PerspectiveCamera(35, 1.3, 0.05, 80);
+    this.camera.position.set(0, 0.28, 4.4);
+    this.camera.lookAt(0, 0, 0);
 
     this.clock = new THREE.Clock();
+    this._loadBazooka();
     this._animate();
   }
 
-  _fitCamera(finalSize, radius, kind, resetAngle = true) {
-    this._lastFit = { finalSize, radius, kind };
-    const aspect = this.camera.aspect || 1;
-    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-
-    const distH = (finalSize.y * 0.5) / Math.tan(vFov / 2);
-    const distW = (Math.max(finalSize.x, finalSize.z) * 0.5) / Math.tan(hFov / 2);
-    const distS = radius / Math.sin(Math.min(vFov, hFov) / 2);
-    const dist = Math.max(distH, distW, distS * 0.88) * 1.36;
-
-    this.controls.minDistance = dist * 0.58;
-    this.controls.maxDistance = dist * 2.0;
-
-    if (resetAngle) {
-      const elev = kind === 'zombie' ? 0.10 : 0.18;
-      const azim = kind === 'zombie' ? 0.20 : -0.34;
-      this.camera.position.set(Math.sin(azim) * dist, Math.sin(elev) * dist, Math.cos(azim) * dist);
-      this.controls.target.set(0, 0, 0);
-      this.controls.update();
-    }
-    this.pedestalRing.position.y = -(finalSize.y * 0.5) - 0.14;
-    const ringScale = Math.max(0.65, Math.min(1.4, Math.max(finalSize.x, finalSize.z) * 0.5));
-    this.pedestalRing.scale.setScalar(ringScale);
-  }
-
-  async loadModel(url, { kind = 'weapon', yawOffset = 0 } = {}) {
-    if (this.currentUrl === url && this.currentGroup) return;
-    const seq = ++this.loadSeq;
-    this.currentUrl = url;
-    if (this.loaderEl) this.loaderEl.style.display = 'flex';
-
+  async _loadBazooka() {
     try {
-      const raw = await loadCachedGLB(url);
-      if (seq !== this.loadSeq) return;
-      if (this.currentGroup) {
-        this.scene.remove(this.currentGroup);
-        this.currentGroup = null;
-      }
-      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.5, kind);
-      wrapper.rotation.y = yawOffset;
-      this.currentGroup = wrapper;
-      this.scene.add(wrapper);
-      this._fitCamera(finalSize, radius, kind, true);
+      const raw = await loadCachedGLB('./models/bazooka.glb');
+      const { wrapper, finalSize, radius } = normalizeModel(raw, 2.55, 'weapon');
+      this.gunGroup = wrapper;
+      this.finalSize = finalSize;
+      this.radius = radius;
+      this.pivot.add(wrapper);
+      this.loaded = true;
+      const cardVp = this.getTargetCardViewport();
+      const loader = cardVp?.querySelector('.model-loading');
+      if (loader) loader.remove();
     } catch (err) {
-      console.error('[HeroToShowcaseGlideViewer] load failed', url, err);
-    } finally {
-      if (seq === this.loadSeq && this.loaderEl) this.loaderEl.style.display = 'none';
+      console.error('[HeroBazookaRocketGlide] failed', err);
     }
   }
 
-  _updateGlideLayout() {
-    const hr = this.heroAnchorEl.getBoundingClientRect();
-    const sr = this.showcaseZoneEl.getBoundingClientRect();
-    const vh = window.innerHeight || 900;
+  _spawnRocket() {
+    // 3D Brass-body + Red-warhead Mini-Rocket with glowing engine exhaust!
+    const rocket = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.34, 14),
+      new THREE.MeshStandardMaterial({ color: 0xd4a442, metalness: 0.85, roughness: 0.25 })
+    );
+    body.rotation.z = Math.PI / 2;
+    rocket.add(body);
 
-    // Progress t: 0 when Hero anchor is in view -> 1 when Showcase drag-zone reaches comfortable center
-    const startY = hr.top + hr.height * 0.5;
-    const endY = sr.top + sr.height * 0.5;
-    const span = Math.max(120, endY - startY);
-    const rawT = (vh * 0.52 - startY) / span;
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.06, 0.16, 14),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.3 })
+    );
+    cone.rotation.z = Math.PI / 2;
+    cone.position.x = -0.24; // bazooka barrel points along -X in baked bazooka_smd!
+    rocket.add(cone);
+
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.055, 0.28, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.92 })
+    );
+    flame.rotation.z = -Math.PI / 2;
+    flame.position.x = 0.28;
+    rocket.add(flame);
+
+    // Spawn at muzzle (-X tip of bazooka in pivot local space)
+    rocket.position.set(-1.32, 0.08, 0.0);
+    this.pivot.add(rocket);
+    this.activeRockets.push({ mesh: rocket, flame, life: 0, maxLife: 1.05, speed: 4.8 });
+
+    // Kick recoil backward (+X) + muzzle flash burst
+    this.recoil = 0.22;
+    this.muzzleLight.position.set(-1.45, 0.08, 0.0);
+    this.muzzleLight.intensity = 6.5;
+  }
+
+  _spawnSmokePuff(pos) {
+    const puff = new THREE.Mesh(
+      new THREE.SphereGeometry(0.065, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.55 })
+    );
+    puff.position.copy(pos);
+    puff.position.x += 0.24;
+    puff.position.y += (Math.random() - 0.5) * 0.05;
+    puff.position.z += (Math.random() - 0.5) * 0.05;
+    this.pivot.add(puff);
+    this.smokeParticles.push({ mesh: puff, age: 0, maxAge: 0.55 });
+  }
+
+  _updateProjectiles(dt) {
+    // Only fire rockets while floating freely in Hero / gliding down (NOT when docked statically in weapon card!)
+    if (this.loaded && this.dockProgress < 0.55) {
+      this.rocketTimer -= dt;
+      if (this.rocketTimer <= 0) {
+        this._spawnRocket();
+        this.rocketTimer = 2.6;
+      }
+    }
+
+    // Update recoil & muzzle light decay
+    this.recoil = Math.max(0, this.recoil - dt * 1.15);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 28.0);
+    if (this.gunGroup) {
+      this.gunGroup.position.x = this.recoil * 0.8;
+    }
+
+    // Update rockets
+    for (let i = this.activeRockets.length - 1; i >= 0; i--) {
+      const r = this.activeRockets[i];
+      r.life += dt;
+      r.mesh.position.x -= r.speed * dt;
+      r.flame.scale.set(1, 0.85 + Math.random() * 0.45, 1);
+      if (Math.random() < 0.65 && this.dockProgress < 0.75) {
+        this._spawnSmokePuff(r.mesh.position);
+      }
+      if (r.life >= r.maxLife || this.dockProgress > 0.82) {
+        this.pivot.remove(r.mesh);
+        this.activeRockets.splice(i, 1);
+      }
+    }
+
+    // Update white smoke trail puffs
+    for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
+      const s = this.smokeParticles[i];
+      s.age += dt;
+      const k = s.age / s.maxAge;
+      s.mesh.scale.setScalar(1 + k * 2.4);
+      s.mesh.position.y += dt * 0.22;
+      s.mesh.material.opacity = Math.max(0, (1 - k) * 0.52);
+      if (s.age >= s.maxAge || this.dockProgress > 0.85) {
+        this.pivot.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        this.smokeParticles.splice(i, 1);
+      }
+    }
+  }
+
+  _updateGlideRect() {
+    const hr = this.heroAnchorEl.getBoundingClientRect();
+    const cardVp = this.getTargetCardViewport();
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+
+    if (!cardVp) return false;
+    const cr = cardVp.getBoundingClientRect();
+
+    // Scroll progress:
+    // 0.0 = Hero top (big free-floating Bazooka on the right, wider & taller for rocket flight!)
+    // 0.45 = Mid-page (#why): glides smoothly toward center-right
+    // 1.0 = Reaches #arsenal: docks 100% pixel-perfectly INSIDE the Bazooka NCT weapon card viewport!
+    const heroCenterY = hr.top + hr.height * 0.5;
+    const cardCenterY = cr.top + cr.height * 0.5;
+    const totalTravel = Math.max(200, cardCenterY - heroCenterY);
+    const rawT = (vh * 0.48 - heroCenterY) / totalTravel;
     const t = Math.max(0, Math.min(1, rawT));
-    // Smoothstep easing for buttery glide into the Showcase frame
+    this.dockProgress = t;
+
+    // Smooth cubic ease
     const s = t * t * (3 - 2 * t);
 
-    // Lerp screen-space rect cleanly from Hero free-floating zone -> exact interior of Showcase .drag-zone!
-    const left = hr.left + (sr.left - hr.left) * s;
-    const top = hr.top + (sr.top - hr.top) * s;
-    const width = hr.width + (sr.width - hr.width) * s;
-    const height = hr.height + (sr.height - hr.height) * s;
+    // Start frame: slightly wider hero canvas so firing rocket has generous room to fly across!
+    const heroLeft = Math.max(0, hr.left - 80);
+    const heroTop = hr.top - 24;
+    const heroW = Math.min(vw - heroLeft, hr.width + 110);
+    const heroH = hr.height + 48;
 
-    // Hide cleanly once user scrolls past Showcase
-    const outOfView = top + height < -40 || top > vh + 40;
+    // Mid waypoint gentle curve so it feels alive like v1 before snapping cleanly into Card #1!
+    const arcX = Math.sin(s * Math.PI) * -42;
+
+    const left = heroLeft + (cr.left - heroLeft) * s + arcX;
+    const top = heroTop + (cr.top - heroTop) * s;
+    const width = heroW + (cr.width - heroW) * s;
+    const height = heroH + (cr.height - heroH) * s;
+
+    const outOfView = top + height < -30 || top > vh + 30;
     this.stageWrap.style.visibility = outOfView ? 'hidden' : 'visible';
     if (outOfView) return false;
 
     this.stageWrap.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
     this.stageWrap.style.width = `${Math.max(1, width).toFixed(1)}px`;
     this.stageWrap.style.height = `${Math.max(1, height).toFixed(1)}px`;
-
-    // Interactive orbit when docked inside Showcase frame (t > 0.72), pointer-passthrough in Hero!
-    const isDocked = t > 0.72;
-    this.stageWrap.style.pointerEvents = isDocked ? 'auto' : 'none';
-    this.controls.enableZoom = false; // keep mousewheel scrolling the page smoothly; drag rotates 360°!
-    this.ringMat.opacity = 0.28 * s;
 
     const rw = Math.round(width);
     const rh = Math.round(height);
@@ -274,22 +333,45 @@ export class HeroToShowcaseGlideViewer {
       this.camera.aspect = Math.max(0.2, rw / Math.max(1, rh));
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(rw, rh, false);
-      if (this._lastFit) {
-        this._fitCamera(this._lastFit.finalSize, this._lastFit.radius, this._lastFit.kind, false);
-      }
     }
+
+    // Fit camera distance dynamically: larger dramatic presence in Hero -> crisp card-fit when docked!
+    if (this.finalSize) {
+      const aspect = this.camera.aspect || 1.3;
+      const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+      const distH = (this.finalSize.y * 0.5) / Math.tan(vFov / 2);
+      const distW = (Math.max(this.finalSize.x, this.finalSize.z) * 0.5) / Math.tan(hFov / 2);
+      const pad = 1.24 + s * 0.22; // Hero big (1.24) -> Card neat fit (1.46)
+      const dist = Math.max(distH, distW, this.radius * 1.35) * pad;
+      this.camera.position.set(0, 0.22, dist);
+      this.camera.lookAt(0, 0, 0);
+    }
+
     return true;
   }
 
   _animate() {
     requestAnimationFrame(() => this._animate());
-    const visible = this._updateGlideLayout();
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.elapsedTime;
+    const visible = this._updateGlideRect();
     if (!visible) return;
-    const t = this.clock.getElapsedTime();
-    if (this.currentGroup) {
-      this.currentGroup.position.y = Math.sin(t * 1.6) * 0.045;
-    }
-    this.controls.update();
+
+    this._updateProjectiles(dt);
+
+    // Pose transition:
+    // Hero (t=0): angled hero showcase pose (shows glowing green NCT logo + firing barrel!)
+    // Docked (t=1): calm subtle sway matching all other weapon cards!
+    const s = this.dockProgress;
+    const heroYaw = -0.32 + Math.sin(elapsed * 0.55) * 0.14;
+    const heroPitch = 0.08 + Math.cos(elapsed * 0.7) * 0.04;
+    const cardYaw = -0.22 + Math.sin(elapsed * 0.65) * 0.24;
+
+    this.pivot.rotation.y = heroYaw + (cardYaw - heroYaw) * s;
+    this.pivot.rotation.x = heroPitch * (1 - s);
+    this.pivot.position.y = Math.sin(elapsed * 1.7) * (0.07 * (1 - s) + 0.03 * s);
+
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -423,7 +505,7 @@ export class BoundedModelViewer {
 }
 
 /**
- * Single Shared Scissor-Rendered WebGL Engine for ALL 18 Weapon & Zombie Cards!
+ * Single Shared Scissor-Rendered WebGL Engine for ALL Weapon & Zombie Cards!
  */
 export class CardModelShelf {
   constructor() {

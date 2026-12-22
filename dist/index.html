@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-BTsZSSQc.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BhTls7_S.css">
+  <script type="module" crossorigin src="./assets/index-DpBGC2rA.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-RHPtwhov.css">
 </head>
 <body>
   <!-- Subtle Ambient 3D Particle Backdrop -->
@@ -28,8 +28,8 @@
     </a>
 
     <nav class="nav-links" aria-label="Điều hướng chính">
-      <a href="#showcase">Xưởng 3D</a>
-      <a href="#arsenal">Kho Vũ Khí</a>
+      <a href="#why">Cam Kết Steam</a>
+      <a href="#arsenal">Vũ Khí</a>
       <a href="#zombies">Zombie &amp; Boss</a>
       <a href="#status">Trạng Thái</a>
       <a href="#map3d">Soi Map 3D</a>
@@ -48,7 +48,7 @@
   </header>
 
   <main>
-    <!-- SECTION 1: HERO (Borderless free-floating 3D Bazooka glides into Showcase on scroll!) -->
+    <!-- SECTION 1: HERO (Big free-floating Bazooka firing 3D rockets, glides down into #arsenal Card #1!) -->
     <section class="hero" id="hero">
       <div class="hero-grid">
         <div class="hero-content">
@@ -70,9 +70,6 @@
             <a href="https://discord.com/invite/FZuPFg9HHG" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
               <span>Tham Gia Discord Chờ Ngày Mở Server</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </a>
-            <a href="#map3d" class="btn btn-ghost btn-lg">
-              <span>Soi Map zm_flood 3D 360°</span>
             </a>
           </div>
 
@@ -96,42 +93,12 @@
           </div>
         </div>
 
-        <!-- Invisible borderless anchor for free-floating 3D Bazooka (glides down into #showcase!) -->
+        <!-- Invisible borderless anchor for free-floating Rocket-Firing Bazooka -->
         <div class="hero-3d-anchor" id="heroModelAnchor" aria-hidden="true"></div>
       </div>
     </section>
 
-    <!-- SECTION 2: INTERACTIVE 3D SHOWCASE (Glide Target Frame) -->
-    <section class="section showcase-section" id="showcase">
-      <div class="section-head">
-        <span class="eyebrow">INTERACTIVE 3D SHOWCASE</span>
-        <h2>Soi Trực Tiếp Mô Hình 3D Trong Game</h2>
-        <p>Cuộn xuống là mô hình 3D tự đáp gọn vào khung. Kéo chuột trực tiếp trong khung để xoay 360° từng mẫu.</p>
-      </div>
-
-      <div class="showcase-stage">
-        <div class="drag-zone glass" id="showcaseViewport" title="Kéo chuột để xoay mô hình 3D 360°">
-          <div class="frame-top-badge">
-            <span class="pulse-dot"></span>
-            <span id="activeModelLabel">BAZOOKA NCT</span>
-          </div>
-          <div class="stage-loader" id="showcaseLoader">Đang tải mô hình 3D...</div>
-          <span class="drag-hint">↻ Kéo để xoay 360°</span>
-        </div>
-
-        <div class="showcase-panel glass">
-          <div class="showcase-meta">
-            <span class="tag-green" id="scBadge">VŨ KHÍ ĐẶC BIỆT • PRIMARY</span>
-            <h3 id="scTitle">Bazooka NCT</h3>
-            <p id="scDesc"></p>
-          </div>
-          <div class="showcase-specs" id="scSpecs"></div>
-          <div class="showcase-controls" id="showcaseTabs"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 3: WHY NCT ZMP CS2 -->
+    <!-- SECTION 2: WHY NCT ZMP CS2 -->
     <section class="section" id="why">
       <div class="section-head">
         <span class="eyebrow">TÔN CHỈ PHÁT TRIỂN</span>
@@ -166,31 +133,20 @@
       </div>
     </section>
 
-    <!-- SECTION 4: CUSTOM ARSENAL (EACH CARD = ITS OWN REAL 3D GLB!) -->
+    <!-- SECTION 3: WEAPONS (Hero Bazooka glides & docks straight into Card #1!) -->
     <section class="section" id="arsenal">
       <div class="section-head">
-        <span class="eyebrow">KHO VŨ KHÍ 3D THỰC TẾ</span>
-        <h2>Vũ Khí Đặc Biệt Trong Server</h2>
-        <p>Mỗi thẻ hiển thị trực tiếp mô hình 3D thật của từng món vũ khí. Bấm vào bất kỳ khẩu nào để mở phòng xoay 360°.</p>
-      </div>
-
-      <div class="filter-bar" id="weaponFilters">
-        <button class="filter-btn active" data-cat="all">Tất cả (12)</button>
-        <button class="filter-btn" data-cat="primary">Súng Chính</button>
-        <button class="filter-btn" data-cat="secondary">Súng Lục</button>
-        <button class="filter-btn" data-cat="melee">Cận Chiến</button>
-        <button class="filter-btn" data-cat="gadget">Bom &amp; Trang Bị</button>
+        <h2>Vũ Khí</h2>
       </div>
 
       <div class="cards-grid" id="weaponGrid"></div>
     </section>
 
-    <!-- SECTION 5: ZOMBIE CLASSES (EACH CARD = ITS OWN REAL 3P ZOMBIE GLB!) -->
+    <!-- SECTION 4: ZOMBIE CLASSES & BOSSES -->
     <section class="section" id="zombies">
       <div class="section-head">
         <span class="eyebrow">ĐỘI HÌNH ZOMBIE &amp; BOSS</span>
         <h2>Các Class Zombie &amp; Chế Độ Kinh Điển</h2>
-        <p>Mỗi class đều có ngoại hình 3D và phong cách chơi riêng biệt. Bấm vào từng Zombie để xoay xem chi tiết 360°.</p>
       </div>
 
       <div class="cards-grid" id="zombieGrid"></div>
@@ -214,7 +170,7 @@
       </div>
     </section>
 
-    <!-- SECTION 6: LIVE TELEMETRY & ROADMAP -->
+    <!-- SECTION 5: LIVE TELEMETRY & ROADMAP -->
     <section class="section" id="status">
       <div class="section-head">
         <span class="eyebrow">TRẠNG THÁI &amp; LỘ TRÌNH</span>
@@ -292,7 +248,7 @@
       </div>
     </section>
 
-    <!-- SECTION 7: FINAL CTA -->
+    <!-- SECTION 6: FINAL CTA -->
     <section class="section cta-section">
       <div class="cta-box glass">
         <img src="./assets/nct-logo.webp" alt="NCT ZMP Emblem" class="cta-emblem" />
@@ -336,7 +292,6 @@
       </div>
 
       <div class="map3d-dock">
-        <span class="map3d-dock-text">↻ Kéo xoay 360° • Cuộn Zoom • Kéo vạch giữa cắt đôi CS 1.6 / CS2</span>
         <div class="map3d-dock-btns">
           <button type="button" class="model-tab active" id="map3dAutoRot">⏸ Dừng xoay</button>
           <button type="button" class="model-tab" id="map3dReset">↺ Reset góc</button>

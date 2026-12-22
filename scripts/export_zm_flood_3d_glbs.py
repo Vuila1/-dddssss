@@ -403,26 +403,26 @@ def main():
         col_i = add_img(f"cs2_c_{safe}", col_img, max_dim=512, quality=85)
         nrm_i = add_img(f"cs2_n_{safe}", nrm_img, max_dim=512, quality=85)
 
-        # Match live CS2 zm_flood sunlit weathered stone/cobble/wood values from real in-game noclip shot!
-        tint = [0.92, 0.90, 0.86, 1.0]
+        # Match live CS2 zm_flood sunlit weathered stone/cobble/wood values from real in-game noclip shots!
+        tint = [0.94, 0.92, 0.88, 1.0]
         uv_scale = 1.0
         rough = 0.78
         if safe == "cxbrickjflr":
-            tint = [0.84, 0.82, 0.77, 1.0]
-            uv_scale = 0.70
+            tint = [0.88, 0.86, 0.80, 1.0]
+            uv_scale = 0.72
             rough = 0.76
         elif safe == "cxgroundh":
-            # Submerged mossy cobblestone floor visible cleanly through shallow water!
-            tint = [0.68, 0.70, 0.58, 1.0]
-            uv_scale = 0.75
-            rough = 0.62
+            # Sunlit mossy cobblestone/pebble riverbed visible cleanly through crystal-clear shallow water!
+            tint = [0.96, 0.94, 0.82, 1.0]
+            uv_scale = 0.88
+            rough = 0.65
         elif safe == "cxgroundi":
-            tint = [0.86, 0.84, 0.80, 1.0]
-            uv_scale = 0.78
+            tint = [0.92, 0.90, 0.86, 1.0]
+            uv_scale = 0.80
             rough = 0.72
         elif safe == "miwoodfloor01":
             # Warm dark weathered timber planks matching real CS2 wooden hold structure!
-            tint = [0.78, 0.70, 0.60, 1.0]
+            tint = [0.76, 0.68, 0.56, 1.0]
             uv_scale = 0.85
             rough = 0.68
 

@@ -1,8 +1,8 @@
 import './style.css';
 import { BgAtmosphere } from './scene/BgAtmosphere.js';
-import { HeroToShowcaseGlideViewer, BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
+import { HeroBazookaRocketGlide, BoundedModelViewer, CardModelShelf } from './scene/RealModelEngine.js';
 import { DualMapCompare3D } from './scene/DualMapCompare3D.js';
-import { SHOWCASE_PRESETS, WEAPONS, ZOMBIES } from './data/serverContent.js';
+import { WEAPONS, ZOMBIES } from './data/serverContent.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,56 +36,10 @@ function fmtMMSS(sec) {
 // 1. Subtle Ambient Background Canvas
 new BgAtmosphere($('bg-canvas'));
 
-// 2. Seamless Hero (Borderless Floating) -> Showcase (Docked in Frame) 3D Stage
-const glideViewer = new HeroToShowcaseGlideViewer($('heroModelAnchor'), $('showcaseViewport'), {
-  loaderEl: $('showcaseLoader'),
-  accent: 0x4ade80,
-});
-
-function renderShowcaseTabs() {
-  $('showcaseTabs').innerHTML = SHOWCASE_PRESETS.map(
-    (p, idx) => `<button class="model-tab${idx === 0 ? ' active' : ''}" data-preset="${idx}">${p.title}</button>`
-  ).join('');
-}
-
-function selectShowcasePreset(idx) {
-  const item = SHOWCASE_PRESETS[idx] || SHOWCASE_PRESETS[0];
-  $('activeModelLabel').textContent = item.label;
-  $('scBadge').textContent = item.badge;
-  $('scTitle').textContent = item.title;
-  $('scDesc').textContent = item.desc;
-  $('scSpecs').innerHTML = item.highlights
-    .map(
-      (s) => `
-      <div class="spec-item">
-        <span class="spec-k">${s.k}</span>
-        <span class="spec-v">${s.v}</span>
-      </div>`
-    )
-    .join('');
-
-  document.querySelectorAll('#showcaseTabs .model-tab').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.preset) === idx);
-  });
-
-  glideViewer.loadModel(item.modelUrl, {
-    kind: item.kind,
-    yawOffset: item.yawOffset || 0,
-  });
-}
-
-renderShowcaseTabs();
-$('showcaseTabs').addEventListener('click', (e) => {
-  const btn = e.target.closest('.model-tab');
-  if (!btn) return;
-  selectShowcasePreset(Number(btn.dataset.preset));
-});
-selectShowcasePreset(0);
-
-// 3. Shared Scissor-Rendered 3D Card Shelf (1 WebGLRenderer for ALL 18 real CS2 models!)
+// 2. Shared Scissor-Rendered 3D Card Shelf (renders all weapons except Bazooka which glides from Hero!)
 const cardShelf = new CardModelShelf();
 
-// 4. Full 360° Model Inspector Modal (lazy-created on first open)
+// 3. Full 360° Model Inspector Modal (lazy-created on first click)
 let modalViewer = null;
 const modal = $('inspectorModal');
 
@@ -127,41 +81,35 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modal.classList.contains('open')) closeInspector();
 });
 
-// 5. Render Weapons Grid — Every Card Displays Its Own Real 3D GLB!
+// 4. Render All Weapons Grid (no filter bar; Bazooka card #1 receives the gliding Hero Bazooka!)
 const weaponGrid = $('weaponGrid');
+weaponGrid.innerHTML = WEAPONS.map(
+  (w) => `
+  <article class="item-card glass" data-wid="${w.id}">
+    <div class="card-3d-viewport" ${w.id === 'bazooka' ? 'id="bazookaCardViewport"' : ''} data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}" data-yaw="${w.yawOffset || 0}">
+      <span class="model-loading">Đang tải 3D...</span>
+    </div>
+    <div class="card-body">
+      <div class="card-head-row">
+        <span class="item-tag acc-${w.accent}">${w.tag}</span>
+        <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
+      </div>
+      <h3>${w.name}</h3>
+      <p>${w.desc}</p>
+    </div>
+  </article>`
+).join('');
 
-function renderWeapons(category = 'all') {
-  cardShelf.clearContainer(weaponGrid);
-  const list = category === 'all' ? WEAPONS : WEAPONS.filter((w) => w.cat === category);
-
-  weaponGrid.innerHTML = list
-    .map(
-      (w) => `
-      <article class="item-card glass" data-wid="${w.id}">
-        <div class="card-3d-viewport" data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}" data-yaw="${w.yawOffset || 0}">
-          <span class="model-loading">Đang tải 3D...</span>
-        </div>
-        <div class="card-body">
-          <div class="card-head-row">
-            <span class="item-tag acc-${w.accent}">${w.tag}</span>
-            <button type="button" class="inspect-pill" aria-label="Xoay 360° ${w.name}">↻ Soi 360°</button>
-          </div>
-          <h3>${w.name}</h3>
-          <p>${w.desc}</p>
-        </div>
-      </article>`
-    )
-    .join('');
-
-  weaponGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
-    cardShelf.register(vp, {
-      url: vp.dataset.modelUrl,
-      kind: 'weapon',
-      accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
-      yawOffset: Number(vp.dataset.yaw) || 0,
-    });
+weaponGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
+  // Bazooka NCT is rendered by HeroBazookaRocketGlide (flies from Hero -> docks right into #bazookaCardViewport!)
+  if (vp.id === 'bazookaCardViewport') return;
+  cardShelf.register(vp, {
+    url: vp.dataset.modelUrl,
+    kind: 'weapon',
+    accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
+    yawOffset: Number(vp.dataset.yaw) || 0,
   });
-}
+});
 
 weaponGrid.addEventListener('click', (e) => {
   const card = e.target.closest('.item-card');
@@ -170,7 +118,7 @@ weaponGrid.addEventListener('click', (e) => {
   if (w) {
     openInspector({
       title: w.name,
-      tag: `${w.tag} • MODEL 3D TRONG GAME`,
+      tag: `${w.tag} • MODEL 3D`,
       desc: w.desc,
       modelUrl: w.modelUrl,
       kind: 'weapon',
@@ -180,16 +128,10 @@ weaponGrid.addEventListener('click', (e) => {
   }
 });
 
-$('weaponFilters').addEventListener('click', (e) => {
-  const btn = e.target.closest('.filter-btn');
-  if (!btn) return;
-  document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  renderWeapons(btn.dataset.cat);
-});
-renderWeapons('all');
+// 5. Hero Big Rocket-Firing Bazooka -> Glides smoothly down into Card #1 (#bazookaCardViewport)!
+new HeroBazookaRocketGlide($('heroModelAnchor'), () => $('bazookaCardViewport'));
 
-// 6. Render Zombie Classes Grid — Every Card Displays Its Own Real 3P Zombie GLB!
+// 6. Render Zombie Classes Grid
 const zombieGrid = $('zombieGrid');
 zombieGrid.innerHTML = ZOMBIES.map(
   (z) => `
@@ -224,7 +166,7 @@ zombieGrid.addEventListener('click', (e) => {
   if (z) {
     openInspector({
       title: z.name,
-      tag: `${z.role} • MODEL 3D TRONG GAME`,
+      tag: `${z.role} • MODEL 3D`,
       desc: z.desc,
       modelUrl: z.modelUrl,
       kind: 'zombie',
@@ -234,7 +176,7 @@ zombieGrid.addEventListener('click', (e) => {
   }
 });
 
-// 7. Synchronized 360° Dual-Map 3D Cutaway Viewer (below <footer>!)
+// 7. Full-Bleed 100vw x 100vh Synchronized 360° Dual-Map 3D Cutaway Viewer (below <footer>!)
 new DualMapCompare3D($('map3dStage'), {
   dividerEl: $('map3dDivider'),
   handleEl: $('map3dHandle'),
