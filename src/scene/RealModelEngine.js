@@ -215,7 +215,7 @@ export class BoundedModelViewer {
     this.pedestalRing.scale.setScalar(ringScale);
   }
 
-  async loadModel(url, { kind = 'weapon', onLoading } = {}) {
+  async loadModel(url, { kind = 'weapon', yawOffset = 0, onLoading } = {}) {
     if (this.currentUrl === url && this.currentGroup) return;
     const seq = ++this.loadSeq;
     this.currentUrl = url;
@@ -231,6 +231,7 @@ export class BoundedModelViewer {
       }
 
       const { wrapper, finalSize, radius } = normalizeModel(raw, 2.5, kind);
+      wrapper.rotation.y = yawOffset;
       this.currentGroup = wrapper;
       this.scene.add(wrapper);
       this._fitCamera(finalSize, radius, kind, true);
@@ -305,7 +306,7 @@ export class CardModelShelf {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
   }
 
-  register(el, { url, kind = 'weapon', accent = 0x4ade80 }) {
+  register(el, { url, kind = 'weapon', accent = 0x4ade80, yawOffset = 0 }) {
     const scene = new THREE.Scene();
     if (this.envTex) scene.environment = this.envTex;
     addStudioLights(scene, accent);
@@ -317,6 +318,7 @@ export class CardModelShelf {
       el,
       url,
       kind,
+      yawOffset,
       scene,
       camera,
       wrapper: null,
@@ -414,7 +416,7 @@ export class CardModelShelf {
           ? Math.sin(t * 0.75 + slot.basePhase) * 0.42
           : -0.26 + Math.sin(t * 0.65 + slot.basePhase) * 0.28;
 
-      slot.wrapper.rotation.y = idleSway + slot.hoverSpin;
+      slot.wrapper.rotation.y = slot.yawOffset + idleSway + slot.hoverSpin;
       slot.wrapper.position.y = Math.sin(t * 1.8 + slot.basePhase) * 0.035;
 
       const left = Math.floor(rect.left);

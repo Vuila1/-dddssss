@@ -44,6 +44,7 @@ const heroViewer = new BoundedModelViewer($('heroModelBox'), {
 });
 heroViewer.loadModel('./models/bazooka.glb', {
   kind: 'weapon',
+  yawOffset: Math.PI,
   onLoading: (busy) => {
     const el = $('heroLoader');
     if (el) el.style.display = busy ? 'flex' : 'none';
@@ -86,6 +87,7 @@ function selectShowcasePreset(idx) {
 
   showcaseViewer.loadModel(item.modelUrl, {
     kind: item.kind,
+    yawOffset: item.yawOffset || 0,
     onLoading: (busy) => {
       const el = $('showcaseLoader');
       if (el) el.style.display = busy ? 'flex' : 'none';
@@ -139,7 +141,7 @@ const cardShelf = new CardModelShelf();
 let modalViewer = null;
 const modal = $('inspectorModal');
 
-function openInspector({ title, tag, desc, modelUrl, kind, accent }) {
+function openInspector({ title, tag, desc, modelUrl, kind, accent, yawOffset = 0 }) {
   $('modalTitle').textContent = title;
   $('modalTag').textContent = tag;
   $('modalDesc').textContent = desc;
@@ -158,6 +160,7 @@ function openInspector({ title, tag, desc, modelUrl, kind, accent }) {
   setTimeout(() => modalViewer.resize(), 30);
   modalViewer.loadModel(modelUrl, {
     kind,
+    yawOffset,
     onLoading: (busy) => {
       const el = $('modalLoader');
       if (el) el.style.display = busy ? 'flex' : 'none';
@@ -187,7 +190,7 @@ function renderWeapons(category = 'all') {
     .map(
       (w) => `
       <article class="item-card glass" data-wid="${w.id}">
-        <div class="card-3d-viewport" data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}">
+        <div class="card-3d-viewport" data-model-url="${w.modelUrl}" data-kind="weapon" data-accent="${w.accent}" data-yaw="${w.yawOffset || 0}">
           <span class="model-loading">Đang tải 3D...</span>
         </div>
         <div class="card-body">
@@ -207,6 +210,7 @@ function renderWeapons(category = 'all') {
       url: vp.dataset.modelUrl,
       kind: 'weapon',
       accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
+      yawOffset: Number(vp.dataset.yaw) || 0,
     });
   });
 }
@@ -223,6 +227,7 @@ weaponGrid.addEventListener('click', (e) => {
       modelUrl: w.modelUrl,
       kind: 'weapon',
       accent: w.accent,
+      yawOffset: w.yawOffset || 0,
     });
   }
 });
@@ -241,7 +246,7 @@ const zombieGrid = $('zombieGrid');
 zombieGrid.innerHTML = ZOMBIES.map(
   (z) => `
   <article class="item-card zombie-card glass" data-zid="${z.id}">
-    <div class="card-3d-viewport zombie-viewport" data-model-url="${z.modelUrl}" data-kind="zombie" data-accent="${z.accent}">
+    <div class="card-3d-viewport zombie-viewport" data-model-url="${z.modelUrl}" data-kind="zombie" data-accent="${z.accent}" data-yaw="${z.yawOffset || 0}">
       <span class="model-loading">Đang tải 3D...</span>
     </div>
     <div class="card-body">
@@ -260,6 +265,7 @@ zombieGrid.querySelectorAll('.card-3d-viewport').forEach((vp) => {
     url: vp.dataset.modelUrl,
     kind: 'zombie',
     accent: ACCENT_HEX[vp.dataset.accent] || 0x4ade80,
+    yawOffset: Number(vp.dataset.yaw) || 0,
   });
 });
 
@@ -275,6 +281,7 @@ zombieGrid.addEventListener('click', (e) => {
       modelUrl: z.modelUrl,
       kind: 'zombie',
       accent: z.accent,
+      yawOffset: z.yawOffset || 0,
     });
   }
 });
