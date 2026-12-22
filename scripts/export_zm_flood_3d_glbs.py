@@ -171,22 +171,31 @@ def build_map_geometry(textures, verts, texinfos, faces, edges, surfedges, model
             pts.reverse()
             uvs.reverse()
 
-            # Ensure water top face normal points strictly UP (+Z in GoldSrc -> +Y in glTF)
-            if tname == "!cxwaterc":
-                p0, p1, p2 = np.array(pts[0]), np.array(pts[1]), np.array(pts[2])
-                if np.cross(p1 - p0, p2 - p0)[2] < 0:
-                    pts.reverse()
-                    uvs.reverse()
-
-            # Compute flat face normal in GoldSrc space
-            p0, p1, p2 = np.array(pts[0]), np.array(pts[1]), np.array(pts[2])
-            n_gs = np.cross(p1 - p0, p2 - p0)
+            # Compute exact face normal via Newell's method (handles T-junction collinear vertices cleanly!)
+            n_gs = np.zeros(3, dtype=np.float64)
+            n_pts = len(pts)
+            for k in range(n_pts):
+                a = pts[k]
+                b = pts[(k + 1) % n_pts]
+                n_gs[0] += (a[1] - b[1]) * (a[2] + b[2])
+                n_gs[1] += (a[2] - b[2]) * (a[0] + b[0])
+                n_gs[2] += (a[0] - b[0]) * (a[1] + b[1])
             nl = float(np.linalg.norm(n_gs))
-            if nl < 1e-5:
+            if nl < 1e-4:
                 continue
             n_gs = n_gs / nl
 
-            # Convert to glTF Y-up: (x, y, z) -> (x, z, -y)
+            # Skip skybox-rim roof cap faces at Z>=510 (eliminates thin floating roof trim strips!)
+            if all(p[2] >= 508.0 for p in pts):
+                continue
+
+            # Ensure water top face normal points strictly UP (+Z in GoldSrc -> +Y in glTF)
+            if tname == "!cxwaterc" and n_gs[2] < 0:
+                pts.reverse()
+                uvs.reverse()
+                n_gs = -n_gs
+
+            # Convert to glTF Y-up: (x, y, z) -> (x, z, -y) [det = +1]
             pts_gl = [(p[0], p[2], -p[1]) for p in pts]
             n_gl = (float(n_gs[0]), float(n_gs[2]), float(-n_gs[1]))
 
@@ -197,8 +206,12 @@ def build_map_geometry(textures, verts, texinfos, faces, edges, surfedges, model
                 bucket["p"].append(pt)
                 bucket["n"].append(n_gl)
                 bucket["uv"].append(uv)
+            # Convex polygon centroid-safe fan (skip zero-area degenerate T-junction slivers)
+            p_arr = np.asarray(pts_gl, dtype=np.float64)
             for k in range(1, len(pts_gl) - 1):
-                bucket["idx"].extend([base_v, base_v + k, base_v + k + 1])
+                area2 = np.linalg.norm(np.cross(p_arr[k] - p_arr[0], p_arr[k + 1] - p_arr[0]))
+                if area2 > 1e-4:
+                    bucket["idx"].extend([base_v, base_v + k, base_v + k + 1])
 
     arr_all = np.asarray(all_pts, dtype=np.float32)
     bmin = arr_all.min(axis=0)
@@ -381,6 +394,9 @@ def main():
 
         col_fp = CS2_TEX_DIR / f"{safe}_color.png"
         nrm_fp = CS2_TEX_DIR / f"{safe}_normal.png"
+        if not col_fp.exists():
+            col_fp = CS2_TEX_DIR / "cxbrickjflr_color.png"
+            print(f"  [WARN] CS2 fallback color for {safe} -> cxbrickjflr_color.png")
         col_img = Image.open(col_fp) if col_fp.exists() else None
         nrm_img = Image.open(nrm_fp) if (nrm_fp.exists() and nrm_fp.stat().st_size > 1000) else None
 
