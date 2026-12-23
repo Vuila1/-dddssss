@@ -17,7 +17,7 @@ export const audioReactive = { energy: 0, bass: 0 };
 const gltfLoader = new GLTFLoader();
 const modelPromiseCache = new Map();
 
-const MODEL_CACHE_VER = 'v9';
+const MODEL_CACHE_VER = 'v10';
 
 export function loadCachedGLB(url) {
   const bustUrl = url.includes('?') ? `${url}&${MODEL_CACHE_VER}` : `${url}?${MODEL_CACHE_VER}`;
@@ -348,13 +348,16 @@ export class HeroBazookaRocketGlide {
 
   async _loadBazooka() {
     try {
-      const raw = await loadCachedGLB('./models/bazooka.glb');
+      const [raw, rawRocket] = await Promise.all([
+        loadCachedGLB('./models/bazooka.glb'),
+        loadCachedGLB('./models/bazooka_rocket.glb').catch(() => null),
+      ]);
       const { wrapper, finalSize, radius } = normalizeModel(raw, 2.55, 'weapon', this.maxAniso);
       this.gunGroup = wrapper;
       this.finalSize = finalSize;
       this.radius = radius;
       this.pivot.add(wrapper);
-      this._buildHoverRocket();
+      this._buildHoverRocket(rawRocket);
       this.loaded = true;
       if (this.onLoaded) this.onLoaded();
       const cardVp = this.getTargetCardViewport();
@@ -370,56 +373,74 @@ export class HeroBazookaRocketGlide {
     this.gateActive = false;
   }
 
-  _buildHoverRocket() {
-    // Permanent 3D Bullet-Time Hovering Rocket: fires out of bore once, then hovers right at the muzzle!
+  _buildHoverRocket(rawRocket = null) {
+    // Permanent 3D Bullet-Time Hovering Rocket using REAL CS2 p_bazooka_rocket.glb PBR model!
     const rocket = new THREE.Group();
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe5b84e,
-      metalness: 0.92,
-      roughness: 0.2,
-      clearcoat: 0.4,
-      transparent: true,
-      opacity: 1,
-    });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.44, 16), bodyMat);
-    body.rotation.z = Math.PI / 2;
-    rocket.add(body);
+    const fadeMats = [];
 
-    const coneMat = new THREE.MeshPhysicalMaterial({
-      color: 0xef233c,
-      metalness: 0.45,
-      roughness: 0.25,
-      clearcoat: 0.4,
-      transparent: true,
-      opacity: 1,
-    });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.20, 16), coneMat);
-    cone.rotation.z = Math.PI / 2;
-    cone.position.x = -0.30;
-    rocket.add(cone);
+    if (rawRocket) {
+      const { wrapper: rocketMesh } = normalizeModel(rawRocket, 0.90, 'weapon', this.maxAniso);
+      rocketMesh.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          m.transparent = false;
+          m.opacity = 1;
+          fadeMats.push(m);
+        }
+      });
+      rocket.add(rocketMesh);
+    } else {
+      const fallbackMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe5b84e, metalness: 0.9, roughness: 0.22, clearcoat: 0.4, transparent: true, opacity: 1,
+      });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.48, 16), fallbackMat);
+      body.rotation.z = Math.PI / 2;
+      rocket.add(body);
+      fadeMats.push(fallbackMat);
+    }
 
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.92 });
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.34, 12), flameMat);
+    // Dual-layer thruster exhaust cone (bright white-hot core + blazing orange outer plume) at real tail nozzle (+0.45 X)
+    const flameOuterMat = new THREE.MeshBasicMaterial({
+      color: 0xff8c2b,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.42, 16), flameOuterMat);
     flame.rotation.z = -Math.PI / 2;
-    flame.position.x = 0.34;
+    flame.position.x = 0.62;
     rocket.add(flame);
+
+    const flameCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3c4,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.26, 12), flameCoreMat);
+    flameCore.rotation.z = -Math.PI / 2;
+    flameCore.position.x = 0.54;
+    rocket.add(flameCore);
 
     const auraMat = new THREE.SpriteMaterial({
       map: getSoftGlowTexture(),
       color: 0xff8c2b,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.82,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const aura = new THREE.Sprite(auraMat);
-    aura.position.x = 0.32;
-    aura.scale.set(0.54, 0.54, 1);
+    aura.position.x = 0.50;
+    aura.scale.set(0.62, 0.62, 1);
     rocket.add(aura);
 
-    rocket.position.set(-0.94, 0.204, 0.091);
+    rocket.position.set(-0.98, 0.204, 0.091);
     this.pivot.add(rocket);
-    this.hoverRocket = { mesh: rocket, flame, aura, mats: [bodyMat, coneMat, flameMat, auraMat] };
+    this.hoverRocket = { mesh: rocket, flame, flameCore, aura, fadeMats, flameOuterMat, flameCoreMat, auraMat };
   }
 
   _triggerMuzzleShot() {
@@ -457,7 +478,7 @@ export class HeroBazookaRocketGlide {
       })
     );
     puff.position.copy(pos);
-    puff.position.x += 0.28;
+    puff.position.x += 0.48;
     puff.position.y += (Math.random() - 0.5) * 0.035;
     puff.position.z += (Math.random() - 0.5) * 0.035;
     const baseS = 0.12 + Math.random() * 0.06;
@@ -489,16 +510,25 @@ export class HeroBazookaRocketGlide {
 
       const hr = this.hoverRocket;
       hr.mesh.visible = this.rocketEmergence > 0.04;
-      hr.mesh.position.set(-0.94 + (-1.66 - -0.94) * e + bobX, 0.204 + bobY, 0.091);
+      hr.mesh.position.set(-0.98 + (-1.82 - -0.98) * e + bobX, 0.204 + bobY, 0.091);
       hr.mesh.rotation.x = elapsed * 1.4; // slow bullet-time rifling spin!
-      hr.flame.scale.set(1, 0.78 + Math.sin(elapsed * 24) * 0.18 + Math.random() * 0.12, 1);
-      hr.aura.scale.setScalar(0.46 + Math.sin(elapsed * 18) * 0.06);
+      const flick = 0.80 + Math.sin(elapsed * 26) * 0.16 + Math.random() * 0.10;
+      hr.flame.scale.set(1, flick, 1);
+      if (hr.flameCore) hr.flameCore.scale.set(1, 0.86 + Math.cos(elapsed * 32) * 0.14, 1);
+      hr.aura.scale.setScalar(0.54 + Math.sin(elapsed * 18) * 0.07);
 
       const visAlpha = Math.max(0, Math.min(1, (this.rocketEmergence - 0.08) / 0.35)) * (1 - Math.max(0, (this.dockProgress - 0.35) / 0.35));
-      hr.mats[0].opacity = visAlpha;
-      hr.mats[1].opacity = visAlpha;
-      hr.mats[2].opacity = visAlpha * 0.92;
-      hr.mats[3].opacity = visAlpha * 0.75;
+      const wantTrans = visAlpha < 0.99;
+      for (const m of hr.fadeMats) {
+        if (m.transparent !== wantTrans) {
+          m.transparent = wantTrans;
+          m.needsUpdate = true;
+        }
+        m.opacity = visAlpha;
+      }
+      hr.flameOuterMat.opacity = visAlpha * 0.85;
+      hr.flameCoreMat.opacity = visAlpha * 0.95;
+      hr.auraMat.opacity = visAlpha * 0.80;
 
       // Subtle continuous smoke wisps curling from the hovering rocket's thruster
       this.smokeTimer -= dt;

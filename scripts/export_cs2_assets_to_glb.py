@@ -802,9 +802,100 @@ def export_real_bazooka_glb(out_glb: Path):
         logo_rgba.unlink(missing_ok=True)
 
 
+def export_real_bazooka_rocket_glb(out_glb: Path):
+    """Export real CS2 p_bazooka_rocket.smd + real PBR textures -> bazooka_rocket.glb (nose at -X, tail fins at +X)."""
+    smd_fp = ADDON_CONTENT / "models" / "weapons" / "bazooka" / "p_bazooka_rocket.smd"
+    mat_dir = ADDON_CONTENT / "materials" / "weapons" / "bazooka"
+    if not smd_fp.exists():
+        print(f"[WARN] missing {smd_fp}")
+        return
+
+    mat_presets = {
+        "bazooka_gunmetal": {
+            "color_fp": mat_dir / "bazooka_gunmetal_color.png",
+            "normal_fp": mat_dir / "bazooka_gunmetal_normal.png",
+            "rough_fp": mat_dir / "bazooka_gunmetal_rough.png",
+            "metal_fp": mat_dir / "bazooka_gunmetal_metal.png",
+            "baseColorFactor": [0.54, 0.58, 0.62, 1.0],
+            "metalness": 0.80, "roughness": 0.30,
+        },
+        "bazooka_steel": {
+            "color_fp": mat_dir / "bazooka_steel_color.png",
+            "normal_fp": mat_dir / "bazooka_steel_normal.png",
+            "rough_fp": mat_dir / "bazooka_steel_rough.png",
+            "metal_fp": mat_dir / "bazooka_steel_metal.png",
+            "baseColorFactor": [0.62, 0.66, 0.70, 1.0],
+            "metalness": 0.86, "roughness": 0.25,
+        },
+        "bazooka_trim": {
+            "color_fp": mat_dir / "bazooka_trim_color.png",
+            "normal_fp": mat_dir / "bazooka_trim_normal.png",
+            "rough_fp": mat_dir / "bazooka_trim_rough.png",
+            "metal_fp": mat_dir / "bazooka_trim_metal.png",
+            "baseColorFactor": [0.85, 0.72, 0.38, 1.0],
+            "metalness": 0.88, "roughness": 0.24,
+        },
+        "bazooka_redbtn": {
+            "baseColorFactor": [0.95, 0.16, 0.12, 1.0],
+            "emissiveFactor": [0.68, 0.10, 0.06],
+            "metalness": 0.30, "roughness": 0.26,
+        },
+    }
+
+    by_mat = {}
+    lines = smd_fp.read_text(encoding="utf-8", errors="ignore").splitlines()
+    in_tris = False
+    i = 0
+    while i < len(lines):
+        ln = lines[i].strip()
+        if ln == "triangles":
+            in_tris = True
+            i += 1
+            continue
+        if ln == "end":
+            in_tris = False
+            i += 1
+            continue
+        if in_tris and ln:
+            mat_key = Path(ln).stem.lower()
+            if i + 3 < len(lines):
+                verts_tri = []
+                for k in range(1, 4):
+                    parts = lines[i + k].split()
+                    if len(parts) >= 9:
+                        px, py, pz = float(parts[1]), float(parts[2]), float(parts[3])
+                        nx, ny, nz = float(parts[4]), float(parts[5]), float(parts[6])
+                        u, v = float(parts[7]), 1.0 - float(parts[8])
+                        verts_tri.append(((px, py, pz), (nx, ny, nz), (u, v)))
+                if len(verts_tri) == 3:
+                    by_mat.setdefault(mat_key, []).extend(verts_tri)
+            i += 4
+        else:
+            i += 1
+
+    submeshes = []
+    for mat_key, vlist in by_mat.items():
+        # "side" transform: (-y, z, -x) det=+1 -> SMD +Y warhead nose maps to -X (out of bazooka muzzle!), -Y tail fins to +X
+        p = transform_coords(np.asarray([v[0] for v in vlist], dtype=np.float32), "side")
+        n = transform_coords(np.asarray([v[1] for v in vlist], dtype=np.float32), "side")
+        nl = np.linalg.norm(n, axis=1, keepdims=True)
+        n /= np.where(nl < 1e-6, 1.0, nl)
+        uv = np.asarray([v[2] for v in vlist], dtype=np.float32)
+        idx = np.arange(len(vlist), dtype=np.uint32)
+
+        spec = dict(mat_presets.get(mat_key, {"baseColorFactor": [0.55, 0.58, 0.62, 1.0], "metalness": 0.80, "roughness": 0.30}))
+        spec["name"] = mat_key
+        spec["doubleSided"] = True
+        submeshes.append({"p": p, "n": n, "uv": uv, "idx": idx, "mat_spec": spec})
+
+    if submeshes:
+        write_glb(out_glb, "bazooka_rocket", submeshes, target_size=0.92, max_tex=1024)
+
+
 def main():
     print(f"Indexed {len(ADDON_PNG_INDEX)} CS2 PBR material PNGs from {ADDON_MAT_DIR}")
     export_real_bazooka_glb(OUT_DIR / "bazooka.glb")
+    export_real_bazooka_rocket_glb(OUT_DIR / "bazooka_rocket.glb")
     for name, sz, mt, mode in WEAPONS:
         src = CACHE_ROOT / "weapons" / f"{name}.json"
         if src.exists():
