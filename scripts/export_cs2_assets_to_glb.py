@@ -803,42 +803,43 @@ def export_real_bazooka_glb(out_glb: Path):
 
 
 def export_real_bazooka_rocket_glb(out_glb: Path):
-    """Export real CS2 p_bazooka_rocket.smd + real PBR textures -> bazooka_rocket.glb (nose at -X, tail fins at +X)."""
+    """Export 1:1 CS2 p_bazooka_rocket.smd + exact CS2 .vmat PBR maps -> bazooka_rocket.glb (nose at -X, tail fins at +X)."""
     smd_fp = ADDON_CONTENT / "models" / "weapons" / "bazooka" / "p_bazooka_rocket.smd"
     mat_dir = ADDON_CONTENT / "materials" / "weapons" / "bazooka"
     if not smd_fp.exists():
         print(f"[WARN] missing {smd_fp}")
         return
 
+    # 1:1 CS2 .vmat material specs (zero fake gold/dark tints; exact match to v_bazooka & p_bazooka_rocket.vmdl)
     mat_presets = {
         "bazooka_gunmetal": {
             "color_fp": mat_dir / "bazooka_gunmetal_color.png",
             "normal_fp": mat_dir / "bazooka_gunmetal_normal.png",
             "rough_fp": mat_dir / "bazooka_gunmetal_rough.png",
             "metal_fp": mat_dir / "bazooka_gunmetal_metal.png",
-            "baseColorFactor": [0.54, 0.58, 0.62, 1.0],
-            "metalness": 0.80, "roughness": 0.30,
+            "baseColorFactor": [0.92, 0.95, 0.98, 1.0],
+            "metalness": 0.78, "roughness": 0.30,
         },
         "bazooka_steel": {
             "color_fp": mat_dir / "bazooka_steel_color.png",
             "normal_fp": mat_dir / "bazooka_steel_normal.png",
             "rough_fp": mat_dir / "bazooka_steel_rough.png",
             "metal_fp": mat_dir / "bazooka_steel_metal.png",
-            "baseColorFactor": [0.62, 0.66, 0.70, 1.0],
-            "metalness": 0.86, "roughness": 0.25,
+            "baseColorFactor": [0.94, 0.96, 1.0, 1.0],
+            "metalness": 0.84, "roughness": 0.26,
         },
         "bazooka_trim": {
             "color_fp": mat_dir / "bazooka_trim_color.png",
             "normal_fp": mat_dir / "bazooka_trim_normal.png",
             "rough_fp": mat_dir / "bazooka_trim_rough.png",
             "metal_fp": mat_dir / "bazooka_trim_metal.png",
-            "baseColorFactor": [0.85, 0.72, 0.38, 1.0],
-            "metalness": 0.88, "roughness": 0.24,
+            "baseColorFactor": [1.0, 1.0, 1.0, 1.0],
+            "metalness": 0.88, "roughness": 0.22,
         },
         "bazooka_redbtn": {
-            "baseColorFactor": [0.95, 0.16, 0.12, 1.0],
-            "emissiveFactor": [0.68, 0.10, 0.06],
-            "metalness": 0.30, "roughness": 0.26,
+            "baseColorFactor": [0.85, 0.08, 0.06, 1.0],
+            "emissiveFactor": [1.0, 0.14, 0.08],
+            "metalness": 0.10, "roughness": 0.25,
         },
     }
 
@@ -873,17 +874,39 @@ def export_real_bazooka_rocket_glb(out_glb: Path):
         else:
             i += 1
 
+    # Auto-smooth (48 deg crease threshold) across exact 1:1 SMD vertices so cylindrical warhead/body shade silky-smooth while 90 deg fin & shoulder creases stay razor-sharp
+    cos_thresh = float(np.cos(np.deg2rad(48.0)))
     submeshes = []
     for mat_key, vlist in by_mat.items():
         # "side" transform: (-y, z, -x) det=+1 -> SMD +Y warhead nose maps to -X (out of bazooka muzzle!), -Y tail fins to +X
         p = transform_coords(np.asarray([v[0] for v in vlist], dtype=np.float32), "side")
-        n = transform_coords(np.asarray([v[1] for v in vlist], dtype=np.float32), "side")
-        nl = np.linalg.norm(n, axis=1, keepdims=True)
-        n /= np.where(nl < 1e-6, 1.0, nl)
+        n_raw = transform_coords(np.asarray([v[1] for v in vlist], dtype=np.float32), "side")
+        nl = np.linalg.norm(n_raw, axis=1, keepdims=True)
+        n_raw /= np.where(nl < 1e-6, 1.0, nl)
+
+        # Group vertices by quantized 3D position and average normals within crease angle
+        pos_buckets = {}
+        for vi in range(len(p)):
+            key = (round(float(p[vi, 0]), 4), round(float(p[vi, 1]), 4), round(float(p[vi, 2]), 4))
+            pos_buckets.setdefault(key, []).append(vi)
+        n = n_raw.copy()
+        for idxs in pos_buckets.values():
+            if len(idxs) <= 1:
+                continue
+            for vi in idxs:
+                ni = n_raw[vi]
+                acc = np.zeros(3, dtype=np.float32)
+                for vj in idxs:
+                    if float(np.dot(ni, n_raw[vj])) >= cos_thresh:
+                        acc += n_raw[vj]
+                al = float(np.linalg.norm(acc))
+                if al > 1e-6:
+                    n[vi] = acc / al
+
         uv = np.asarray([v[2] for v in vlist], dtype=np.float32)
         idx = np.arange(len(vlist), dtype=np.uint32)
 
-        spec = dict(mat_presets.get(mat_key, {"baseColorFactor": [0.55, 0.58, 0.62, 1.0], "metalness": 0.80, "roughness": 0.30}))
+        spec = dict(mat_presets.get(mat_key, {"baseColorFactor": [0.92, 0.95, 0.98, 1.0], "metalness": 0.80, "roughness": 0.30}))
         spec["name"] = mat_key
         spec["doubleSided"] = True
         submeshes.append({"p": p, "n": n, "uv": uv, "idx": idx, "mat_spec": spec})
